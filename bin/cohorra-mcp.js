@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+// CLI entrypoint for the Cohorra Model Context Protocol (MCP) stdio server and `init` wizard.
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { CohorraClient, SERVER_INFO, runInit, serveStdio } from "../src/index.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_FIXTURES = path.resolve(__dirname, "..", "fixtures");
+
+function parseArgs(argv) {
+  const opts = {
+    mode: process.env.COHORRA_MODE || "api",
+    apiUrl: process.env.COHORRA_API_URL || "https://edge.cohorra.com",
+    apiKey: process.env.COHORRA_API_KEY || "",
+    fixturesDir: process.env.COHORRA_FIXTURES_DIR || "",
+    help: false,
+    version: false,
+  };
+
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--help" || a === "-h") opts.help = true;
+    else if (a === "--version" || a === "-v") opts.version = true;
+    else if (a === "--api-url") {
+      opts.apiUrl = argv[++i] ?? opts.apiUrl;
+    } else if (a === "--api-key") {
+      opts.apiKey = argv[++i] ?? opts.apiKey;
+    } else if (a === "--fixtures") {
+      opts.mode = "fixtures";
+      const next = argv[i + 1];
+      if (next && !next.startsWith("-")) {
+        opts.fixturesDir = argv[++i];
+      } else {
+        opts.fixturesDir = DEFAULT_FIXTURES;
+      }
+    } else {
+      throw new Error(`Unknown argument: ${a}`);
+    }
+  }
+
+  if (opts.fixturesDir && opts.mode === "api") {
+    opts.mode = "fixtures";
+  }
+  return opts;
+}
+
+const HELP = `${SERVER_INFO.name} v${SERVER_INFO.version} — Cohorra Hyperliquid Data & Forecast MCP Server
+
+Usage:
+  cohorra-mcp init [options]   Interactive setup for Claude Desktop, Claude Code, Cursor, omp, Codex
+  cohorra-mcp [options]        Run MCP JSON-RPC 2.0 server over stdio
+
+Options:
+  --api-url <url>     Cohorra Data API base URL (env: COHORRA_API_URL)
+  --api-key <key>     Cohorra API bearer key (env: COHORRA_API_KEY)
+  --fixtures [dir]    Offline fixture mode (defaults to bundled sample fixtures)
+  -v, --version       Print version
+  -h, --help          Show this help
+`;
+
+const rawArgs = process.argv.slice(2);
+
+if (rawArgs[0] === "init") {
+  runInit(rawArgs.slice(1))
+    .then((res) => process.exit(res.exitCode))
+    .catch((err) => {
+      process.stderr.write(`${SERVER_INFO.name} init: ${err?.message ?? err}\n`);
+      process.exit(2);
+    });
+} else {
+  try {
+    const opts = parseArgs(rawArgs);
+    if (opts.help) {
+      process.stdout.write(HELP);
+      process.exit(0);
+    }
+    if (opts.version) {
+      process.stdout.write(`${SERVER_INFO.version}\n`);
+      process.exit(0);
+    }
+
+    const client = new CohorraClient(opts);
+    serveStdio(client);
+  } catch (err) {
+    process.stderr.write(`${SERVER_INFO.name}: ${err?.message ?? err}\n`);
+    process.exit(2);
+  }
+}

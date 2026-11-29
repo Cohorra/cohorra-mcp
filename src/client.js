@@ -1,0 +1,186 @@
+// HTTP and fixture backends for @cohorra/mcp.
+// Talks strictly to the Cohorra public Data API (/v1/data/*) or a local fixtures directory.
+// Keyless mode works out of the box for cohorra_scorecard and 24h-delayed levels/positioning.
+
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+export class CohorraApiError extends Error {
+  constructor(message, { status = null, code = "api_error", retryAfterS = null } = {}) {
+    super(message);
+    this.name = "CohorraApiError";
+    this.status = status;
+    this.code = code;
+    this.retryAfterS = retryAfterS;
+  }
+}
+
+export class CohorraClient {
+  constructor({
+    mode = "api",
+    apiUrl = "https://edge.cohorra.com",
+    apiKey = "",
+    fixturesDir = "",
+    timeoutMs = 15000,
+    fetchImpl = globalThis.fetch,
+  } = {}) {
+    this.mode = mode;
+    this.apiUrl = apiUrl.replace(/\/+$/, "");
+    this.apiKey = apiKey;
+    this.fixturesDir = fixturesDir;
+    this.timeoutMs = timeoutMs;
+    this.fetch = fetchImpl;
+  }
+
+  async _getJson(url, headers = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let res;
+    try {
+      res = await this.fetch(url, {
+        method: "GET",
+        headers: {
+          accept: "application/json",
+          "user-agent": "cohorra-mcp/0.2.0",
+          ...headers,
+        },
+        signal: controller.signal,
+      });
+    } catch (err) {
+      const msg = err?.name === "AbortError" ? `Request timed out after ${this.timeoutMs}ms` : err?.message ?? String(err);
+      throw new CohorraApiError(`Network error reaching Cohorra API: ${msg}`, { code: "network_error" });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body = null;
+    const text = await res.text();
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = { raw: text.slice(0, 200) };
+      }
+    }
+
+    if (!res.ok) {
+      const retryHeader = res.headers?.get?.("retry-after");
+      const retryAfterS = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : null;
+      const detail = body?.words ?? body?.error ?? body?.detail ?? `HTTP ${res.status}`;
+      const code =
+        res.status === 401
+          ? "unauthorized"
+          : res.status === 403
+            ? "forbidden"
+            : res.status === 404
+              ? "not_found"
+              : res.status === 429
+                ? "rate_limited"
+                : "upstream_error";
+      throw new CohorraApiError(String(detail), { status: res.status, code, retryAfterS });
+    }
+    if (body && typeof body === "object" && !Array.isArray(body)) {
+      const tier = res.headers?.get?.("x-cohorra-tier");
+      const delayH = res.headers?.get?.("x-cohorra-delay-hours");
+      if (tier && body.tier === undefined) body.tier = tier;
+      if (delayH && /^\d+$/.test(delayH) && body.delay_hours === undefined) {
+        body.delay_hours = Number(delayH);
+        body.delayed = body.delay_hours > 0;
+      }
+    }
+    return body;
+  }
+
+  _apiHeaders() {
+    if (!this.apiKey) return {};
+    return { authorization: `Bearer ${this.apiKey}` };
+  }
+
+  async _readFixture(name) {
+    if (!this.fixturesDir) {
+      throw new CohorraApiError("fixturesDir is required in fixtures mode", { code: "config_error" });
+    }
+    const file = path.join(this.fixturesDir, name);
+    try {
+      const raw = await readFile(file, "utf8");
+      return JSON.parse(raw);
+    } catch (err) {
+      if (err?.code === "ENOENT") {
+        throw new CohorraApiError(`No fixture file found for ${name}`, { status: 404, code: "not_found" });
+      }
+      throw new CohorraApiError(`Failed reading fixture ${name}: ${err?.message ?? err}`, { code: "fixture_error" });
+    }
+  }
+
+  async fetchScorecard() {
+    if (this.mode === "fixtures") {
+      return this._readFixture("scorecard.json");
+    }
+    return this._getJson(`${this.apiUrl}/v1/data/scorecard`, this._apiHeaders({ allowKeyless: true }));
+  }
+
+  async fetchLevels(coin, hours) {
+    if (this.mode === "fixtures") {
+      return this._readFixture(`hl_levels_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+    }
+    const qs = new URLSearchParams({ coin, hours: String(hours) });
+    return this._getJson(`${this.apiUrl}/v1/data/hl/levels?${qs}`, this._apiHeaders({ allowKeyless: true }));
+  }
+
+  async fetchCascade(coin) {
+    if (this.mode === "fixtures") {
+      return this._readFixture("hl_cascade.json");
+    }
+    const qs = new URLSearchParams({ coin });
+    return this._getJson(`${this.apiUrl}/v1/data/hl/cascade?${qs}`, this._apiHeaders());
+  }
+
+  async fetchRange(coin, timeframe) {
+    if (this.mode === "fixtures") {
+      return this._readFixture(`range_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+    }
+    const qs = new URLSearchParams({ coin, timeframe });
+    return this._getJson(`${this.apiUrl}/v1/data/range?${qs}`, this._apiHeaders());
+  }
+
+  async fetchFundingForecast(coin) {
+    if (this.mode === "fixtures") {
+      return this._readFixture(`funding_forecast_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+    }
+    const qs = new URLSearchParams({ coin });
+    return this._getJson(`${this.apiUrl}/v1/data/hl/funding-forecast?${qs}`, this._apiHeaders());
+  }
+
+  async fetchPositioning(coin, hours) {
+    if (this.mode === "fixtures") {
+      return this._readFixture(`hl_positioning_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+    }
+    const qs = new URLSearchParams({ coin, hours: String(hours) });
+    return this._getJson(`${this.apiUrl}/v1/data/hl/positioning?${qs}`, this._apiHeaders({ allowKeyless: true }));
+  }
+
+  async fetchBookWalls(coin) {
+    if (this.mode === "fixtures") {
+      return this._readFixture(`hl_book_walls_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+    }
+    const qs = new URLSearchParams({ coin });
+    return this._getJson(`${this.apiUrl}/v1/data/hl/book-walls?${qs}`, this._apiHeaders());
+  }
+
+  async fetchOrderCost(coin, side = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture(`hl_order_cost_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+    }
+    const qs = new URLSearchParams({ coin });
+    if (side) qs.set("side", side);
+    return this._getJson(`${this.apiUrl}/v1/data/hl/order-cost?${qs}`, this._apiHeaders());
+  }
+
+  async fetchWalletGroups(coin = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture("hl_wallet_groups.json");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/hl/wallet-groups${qs}`, this._apiHeaders());
+  }
+}

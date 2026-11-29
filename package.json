@@ -1,0 +1,44 @@
+{
+  "name": "@cohorra/mcp",
+  "version": "0.2.0",
+  "description": "Model Context Protocol (MCP) server for Cohorra Hyperliquid chain-state data and calibrated derivatives forecasts.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://cohorra.com/data",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cohorra/cohorra-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Cohorra/cohorra-mcp/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "cohorra-mcp": "./bin/cohorra-mcp.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "fixtures/",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node ./bin/cohorra-mcp.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "hyperliquid",
+    "liquidations",
+    "derivatives",
+    "quant",
+    "cohorra"
+  ]
+}

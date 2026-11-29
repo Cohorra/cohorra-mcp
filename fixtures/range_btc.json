@@ -1,0 +1,53 @@
+{
+  "product": "cohorra_range",
+  "coin": "BTC",
+  "as_of": "2026-11-28T16:01:15Z",
+  "by_timeframe": {
+    "1h": {
+      "t0": "2026-11-28T16:00:00Z",
+      "issued_at": "2026-11-28T16:01:21Z",
+      "price": 77664.3,
+      "horizons_min": [60, 240, 1440],
+      "bands": {
+        "q10": [77247.2, 76746.9, 75120.0],
+        "q25": [77430.6, 77224.7, 76380.0],
+        "q50": [77642.1, 77592.5, 77710.0],
+        "q75": [77803.9, 77936.6, 78940.0],
+        "q90": [78111.4, 78380.0, 80250.0]
+      },
+      "parts": [
+        {
+          "h_min": 60,
+          "calibration": {
+            "outer": { "coverage": 0.7996, "n": 8898, "target": 0.8, "under": false, "wide": false },
+            "inner": { "coverage": 0.4997, "n": 8898, "target": 0.5, "under": false, "wide": false }
+          }
+        },
+        {
+          "h_min": 240,
+          "calibration": {
+            "outer": { "coverage": 0.7939, "n": 8763, "target": 0.8, "under": false, "wide": false },
+            "inner": { "coverage": 0.4926, "n": 8763, "target": 0.5, "under": false, "wide": false }
+          }
+        },
+        {
+          "h_min": 1440,
+          "calibration": {
+            "outer": { "coverage": 0.8041, "n": 4120, "target": 0.8, "under": false, "wide": false },
+            "inner": { "coverage": 0.5012, "n": 4120, "target": 0.5, "under": false, "wide": false }
+          }
+        }
+      ],
+      "withdrawn": []
+    }
+  },
+  "lean15": {
+    "issued_at": "2026-11-28T16:00:30Z",
+    "h_min": 15,
+    "p_up": 0.541,
+    "speaks": false,
+    "side": null,
+    "chance": null,
+    "live": { "calls": 182, "hits": 103, "accuracy": 0.5659 }
+  }
+}

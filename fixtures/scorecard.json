@@ -1,0 +1,46 @@
+{
+  "product": "cohorra_scorecard",
+  "status": "ok",
+  "circuit_breaker": {
+    "coverage_80_floor_pct": 70.0,
+    "skill_floor": 0,
+    "degraded_models": []
+  },
+  "read_at_ms": 1795985200000,
+  "models": {
+    "hl_cascade": {
+      "status": "ok",
+      "scored": 1377,
+      "inside": 1075,
+      "coverage_80_pct": 78.1,
+      "vs_static_map_improvement_pct": 33.6
+    },
+    "range": {
+      "status": "ok",
+      "graded_outcomes": 12000,
+      "coverage_80_pct": 80.2,
+      "skill_vs_realized_vol_pct": 6.4
+    },
+    "hl_book_walls": {
+      "status": "ok",
+      "last_7d": { "n_touched": 240, "bss": 0.41, "actual_hold_rate": 0.02 }
+    },
+    "hl_funding_forecast": {
+      "status": "ok",
+      "horizons": [3, 8],
+      "coins_covered": 14
+    },
+    "hl_order_cost": {
+      "status": "ok",
+      "vs_book_walk_improvement_pct": 14.13,
+      "coverage_80_pct": 79.1,
+      "n_orders": 48334,
+      "replenishment_30s_improvement_pct": 23.01,
+      "live_forward_grader": "pending"
+    },
+    "hl_wallet_groups": {
+      "status": "experimental",
+      "min_wallet_count": 5
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "product": "cohorra_book_walls",
+  "venue": "hyperliquid",
+  "coin": "BTC",
+  "state": "live",
+  "as_of_ms": 1795985200000,
+  "usual_hold_rate": 0.007,
+  "walls": [
+    {
+      "coin": "BTC",
+      "side": "bid",
+      "price": 60120.0,
+      "size_usd": 550000.0,
+      "distance_bp": 14.5,
+      "age_s": 120,
+      "hold_prob": 0.64,
+      "usual_hold_rate": 0.007,
+      "wallet_track_record": {
+        "reached_count": 210,
+        "held_rate": 0.72
+      }
+    }
+  ],
+  "verification": {
+    "status": "live",
+    "last_7d": {
+      "n_touched": 240,
+      "bss": 0.41,
+      "actual_hold_rate": 0.02
+    }
+  }
+}

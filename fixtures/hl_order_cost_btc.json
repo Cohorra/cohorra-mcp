@@ -1,0 +1,41 @@
+{
+  "product": "cohorra_order_cost",
+  "venue": "hyperliquid",
+  "coin": "BTC",
+  "state": "live",
+  "as_of_ms": 1795985200000,
+  "mid": 60240.0,
+  "sizes_usd": [50000, 100000, 250000],
+  "buy": [
+    {
+      "usd": 50000,
+      "book_walk_bp": 0.08,
+      "expected_impact_bp": 0.075,
+      "impact_p10_bp": 0.05,
+      "impact_p90_bp": 0.22,
+      "replenishment_30s_pct": 95.4,
+      "short": false,
+      "levels": 1
+    }
+  ],
+  "sell": [
+    {
+      "usd": 50000,
+      "book_walk_bp": 0.09,
+      "expected_impact_bp": 0.082,
+      "impact_p10_bp": 0.055,
+      "impact_p90_bp": 0.25,
+      "replenishment_30s_pct": 94.1,
+      "short": false,
+      "levels": 1
+    }
+  ],
+  "verification": {
+    "vs_book_walk_improvement_pct": 14.13,
+    "coverage_80_pct": 79.1,
+    "n_orders": 48334,
+    "replenishment_30s_improvement_pct": 23.01,
+    "excluded_segments": ["hip3"],
+    "live_forward_grader": "pending"
+  }
+}

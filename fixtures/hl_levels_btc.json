@@ -1,0 +1,55 @@
+{
+  "coin": "BTC",
+  "state": "ok",
+  "reason": null,
+  "cadence": "hourly closed states",
+  "window_hours": 24,
+  "step_ms": 3600000,
+  "bands": [
+    { "band": "0-0.5", "lo_pct": 0.0, "hi_pct": 0.5 },
+    { "band": "0.5-1", "lo_pct": 0.5, "hi_pct": 1.0 },
+    { "band": "1-2", "lo_pct": 1.0, "hi_pct": 2.0 },
+    { "band": "2-3", "lo_pct": 2.0, "hi_pct": 3.0 },
+    { "band": "3-5", "lo_pct": 3.0, "hi_pct": 5.0 },
+    { "band": "5-7.5", "lo_pct": 5.0, "hi_pct": 7.5 },
+    { "band": "7.5-10", "lo_pct": 7.5, "hi_pct": 10.0 },
+    { "band": "none", "lo_pct": null, "hi_pct": null }
+  ],
+  "missing_band": "A null band was held back for privacy (fewer than 5 wallets or residual disclosure risk) or held no wallets.",
+  "as_of_ms": 1795812812887,
+  "known_at_ms": 1795812888410,
+  "hour_ms": 1795809600000,
+  "hours": [
+    {
+      "hour_ms": 1795806000000,
+      "ts_ms": 1795809100000,
+      "mark_px": 60210.0,
+      "long": [null, null, 11800000.0, 6920000.0, 22400000.0, 71200000.0, 31100000.0, 108000000.0],
+      "short": [1420000.0, 14900000.0, 29700000.0, 8950000.0, 12100000.0, 38100000.0, 34200000.0, 0.0]
+    },
+    {
+      "hour_ms": 1795809600000,
+      "ts_ms": 1795812812887,
+      "mark_px": 59772.0,
+      "long": [null, 4200000.0, 12500000.0, 7350000.0, 23900000.0, 76100000.0, 33000000.0, 109000000.0],
+      "short": [null, 495000.0, 5710000.0, 2080000.0, 15700000.0, 11900000.0, 95700000.0, 0.0]
+    }
+  ],
+  "ladder": {
+    "hour_ms": 1795809600000,
+    "ts_ms": 1795812812887,
+    "height": 1235000000,
+    "mark_px": 59772.0,
+    "wallets_polled": 37058,
+    "rows": [
+      { "side": "long", "band": "0.5-1", "price": 59473.14, "price_far": 59174.28, "notional_usd": 4200000.0, "wallets": 28 },
+      { "side": "long", "band": "1-2", "price": 59174.28, "price_far": 58576.56, "notional_usd": 12500000.0, "wallets": 94 },
+      { "side": "long", "band": "2-3", "price": 58576.56, "price_far": 57978.84, "notional_usd": 7350000.0, "wallets": 112 },
+      { "side": "long", "band": "3-5", "price": 57978.84, "price_far": 56783.40, "notional_usd": 23900000.0, "wallets": 340 },
+      { "side": "short", "band": "0.5-1", "price": 60070.86, "price_far": 60369.72, "notional_usd": 495000.0, "wallets": 60 },
+      { "side": "short", "band": "1-2", "price": 60369.72, "price_far": 60967.44, "notional_usd": 5710000.0, "wallets": 620 },
+      { "side": "short", "band": "2-3", "price": 60967.44, "price_far": 61565.16, "notional_usd": 2080000.0, "wallets": 145 },
+      { "side": "short", "band": "3-5", "price": 61565.16, "price_far": 62760.60, "notional_usd": 15700000.0, "wallets": 637 }
+    ]
+  }
+}

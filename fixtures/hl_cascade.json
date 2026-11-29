@@ -1,0 +1,55 @@
+{
+  "coins": [
+    {
+      "schema": "liq_estimate/1",
+      "coin": "BTC",
+      "venue": "hyperliquid",
+      "state_at_ms": 1794716018056,
+      "computed_at_ms": 1794716408919,
+      "state_age_s": 391,
+      "from_price": 64835.0,
+      "from_price_at_ms": 1794716399999,
+      "horizon_min": 30,
+      "validated_moves_pct": [1, 2],
+      "moves": [
+        { "move_pct": 2, "side": "shorts", "middle_usd": 18866985, "p10_usd": 16443102, "p90_usd": 21234386, "map_usd": 14229836, "reason": null },
+        { "move_pct": 1, "side": "shorts", "middle_usd": 8950001, "p10_usd": 410845, "p90_usd": 16248635, "map_usd": 261695, "reason": null },
+        { "move_pct": -1, "side": "longs", "middle_usd": 17172191, "p10_usd": 2046166, "p90_usd": 31495492, "map_usd": 1984918, "reason": null },
+        { "move_pct": -2, "side": "longs", "middle_usd": 33996805, "p10_usd": 31719283, "p90_usd": 35324994, "map_usd": 26059524, "reason": null }
+      ],
+      "age_s": 120
+    },
+    {
+      "schema": "liq_estimate/1",
+      "coin": "ETH",
+      "venue": "hyperliquid",
+      "state_at_ms": 1794716018056,
+      "computed_at_ms": 1794716408919,
+      "state_age_s": 391,
+      "from_price": 1816.7,
+      "from_price_at_ms": 1794716399999,
+      "horizon_min": 30,
+      "validated_moves_pct": [1, 2],
+      "moves": [
+        { "move_pct": 2, "side": "shorts", "middle_usd": 2499314, "p10_usd": 671848, "p90_usd": 2950620, "map_usd": 649435, "reason": null },
+        { "move_pct": 1, "side": "shorts", "middle_usd": 58441, "p10_usd": 41782, "p90_usd": 2445763, "map_usd": 39457, "reason": null },
+        { "move_pct": -1, "side": "longs", "middle_usd": 75533, "p10_usd": 0, "p90_usd": 23765787, "map_usd": 0, "reason": null },
+        { "move_pct": -2, "side": "longs", "middle_usd": 23772195, "p10_usd": 6955421, "p90_usd": 23970467, "map_usd": 7144850, "reason": null }
+      ],
+      "age_s": 120
+    }
+  ],
+  "absent": [
+    { "coin": "DOGE", "why": "no estimate written for this coin" }
+  ],
+  "read_at_ms": 1794716528919,
+  "record": {
+    "scored": 25,
+    "inside": 13,
+    "above": 9,
+    "below": 3,
+    "since_ms": 1794699836971,
+    "as_of_ms": 1794716108405
+  },
+  "record_why": null
+}
