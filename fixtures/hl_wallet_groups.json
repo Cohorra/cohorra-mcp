@@ -1,13 +1,13 @@
 {
   "product": "cohorra_wallet_groups",
   "status": "experimental",
+  "note": "Experimental anonymized co-trading cohorts; descriptive holdings only, no direction claim.",
   "venue": "hyperliquid",
   "min_wallet_count": 5,
   "built_at_ms": 1795985100000,
   "groups": [
     {
       "group_id": "G0001",
-      "kind": "leader_follower",
       "wallet_count": 12,
       "long_usd": 6500000.0,
       "short_usd": 2000000.0,
@@ -27,13 +27,5 @@
         }
       ]
     }
-  ],
-  "validation": {
-    "groups_tested": 105,
-    "groups_held": 89,
-    "primary_rule": { "value": 0.36, "threshold": 0.15, "passed": true },
-    "secondary_rule": { "value": 1.37, "threshold": 2.0, "passed": false },
-    "weekly_regroup": { "regrouped": 36, "eligible": 71 },
-    "note": "89/105 groups held primary rule (0.36 vs 0.15); secondary rule (1.37x vs 2.00x) did not pass; 36/71 regrouped on a later week. Descriptive co-trading holdings only; no direction or copy claim."
-  }
+  ]
 }

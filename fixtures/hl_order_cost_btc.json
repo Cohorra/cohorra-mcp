@@ -33,9 +33,9 @@
   "verification": {
     "vs_book_walk_improvement_pct": 14.13,
     "coverage_80_pct": 79.1,
-    "n_orders": 48334,
     "replenishment_30s_improvement_pct": 23.01,
     "excluded_segments": ["hip3"],
+    "excluded_reason": "Order-cost ladders currently cover liquid crypto perpetuals only (HIP-3 markets excluded).",
     "live_forward_grader": "pending"
   }
 }

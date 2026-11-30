@@ -23,14 +23,14 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 
 | Tool | Tier | Description |
 |---|---|---|
-| `cohorra_scorecard` | Keyless / All | Live rolling verification scorecard across all models with automatic circuit-breaker status |
+| `cohorra_scorecard` | Keyless / All | Live rolling verification scorecard across all models |
 | `cohorra_hl_levels` | Keyless (24h delay) / Builder / Scale | Whole-chain Hyperliquid liquidation levels by distance band (`>=5` wallet floor) |
 | `cohorra_hl_positioning` | Keyless (24h delay) / Builder / Scale | Aggregated Hyperliquid market-wide positioning and leverage distribution |
 | `cohorra_hl_cascade` | Builder / Scale | Calibrated 30m forced-liquidation estimates for +/-1% and +/-2% moves + live forward scorecard |
 | `cohorra_funding_forecast` | Builder / Scale | Probabilistic Hyperliquid funding settlement forecast (`k=3`, `k=8` hourly) with sign-flip odds |
 | `cohorra_range` | Builder / Scale | Calibrated forecast fan with empirical coverage and skill vs realized volatility |
 | `cohorra_hl_book_walls` | Builder / Scale | Standing Hyperliquid order-book walls with hold probability, anonymized track record (zero addresses), and rolling calibration |
-| `cohorra_hl_order_cost` | Builder / Scale | Precomputed Hyperliquid market-order cost ladder (`$50K`–`$5M`, buy/sell, crypto perps only) with 30s replenishment |
+| `cohorra_hl_order_cost` | Builder / Scale | Precomputed Hyperliquid market-order cost ladders (buy/sell, liquid crypto perps only) with 30s replenishment |
 | `cohorra_hl_wallet_groups` | Builder / Scale (`experimental`) | Anonymized Hyperliquid co-trading groups (`>=5` wallets, zero addresses) and forced-liquidation levels |
 
 ## Configuration

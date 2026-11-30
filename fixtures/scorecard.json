@@ -1,11 +1,7 @@
 {
   "product": "cohorra_scorecard",
   "status": "ok",
-  "circuit_breaker": {
-    "coverage_80_floor_pct": 70.0,
-    "skill_floor": 0,
-    "degraded_models": []
-  },
+  "degraded_models": [],
   "read_at_ms": 1795985200000,
   "models": {
     "hl_cascade": {
@@ -34,13 +30,15 @@
       "status": "ok",
       "vs_book_walk_improvement_pct": 14.13,
       "coverage_80_pct": 79.1,
-      "n_orders": 48334,
       "replenishment_30s_improvement_pct": 23.01,
+      "excluded_segments": ["hip3"],
+      "excluded_reason": "Order-cost ladders currently cover liquid crypto perpetuals only (HIP-3 markets excluded).",
       "live_forward_grader": "pending"
     },
     "hl_wallet_groups": {
       "status": "experimental",
-      "min_wallet_count": 5
+      "min_wallet_count": 5,
+      "note": "Experimental anonymized co-trading cohorts; descriptive holdings only, no direction claim."
     }
   }
 }

@@ -285,7 +285,6 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
     t0: tfDoc.t0 ?? null,
     price: isFiniteNum(tfDoc.price) ? tfDoc.price : null,
     fan,
-    lean15: clean.lean15 ?? null,
   };
 }
 
@@ -318,13 +317,10 @@ export function normalizeFundingForecast(raw, { coin }) {
           q75_bp_8h: isFiniteNum(h.q75) ? h.q75 : null,
           q50_apr_pct: toAprPct(h.q50),
           p_flip: isFiniteNum(h.p_flip) ? h.p_flip : null,
-          point_validated: Boolean(h.point_shown),
-          flip_validated: Boolean(h.flip_shown),
           held_out_skill: sk
             ? {
                 skill: isFiniteNum(sk.skill) ? sk.skill : null,
                 brier_skill: isFiniteNum(sk.brier_skill) ? sk.brier_skill : null,
-                ece: isFiniteNum(sk.ece) ? sk.ece : null,
               }
             : null,
         };

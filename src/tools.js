@@ -147,7 +147,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_order_cost",
     description:
-      "Precomputed Hyperliquid market-order cost ladder ($50K to $5M, buy/sell) across top liquid crypto perps (HIP-3 excluded below 75% coverage floor) with book walk, calibrated impact quantiles, and 30s replenishment.",
+      "Precomputed Hyperliquid market-order cost ladders (buy/sell) across top liquid crypto perps (HIP-3 excluded) with book walk, calibrated impact quantiles, and 30s replenishment.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -168,7 +168,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_wallet_groups",
     description:
-      "Experimental anonymized Hyperliquid co-trading wallet groups (>=5 wallets per group, zero wallet addresses): aggregate USD holdings, 24h change, forced-liquidation levels, and honest validation metrics. Descriptive only; no direction signal.",
+      "Experimental anonymized Hyperliquid co-trading wallet groups (>=5 wallets per group, zero wallet addresses): aggregate USD holdings, 24h change, and forced-liquidation levels. Descriptive only; no direction signal.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

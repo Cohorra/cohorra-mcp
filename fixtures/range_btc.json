@@ -40,14 +40,5 @@
       ],
       "withdrawn": []
     }
-  },
-  "lean15": {
-    "issued_at": "2026-11-28T16:00:30Z",
-    "h_min": 15,
-    "p_up": 0.541,
-    "speaks": false,
-    "side": null,
-    "chance": null,
-    "live": { "calls": 182, "hits": 103, "accuracy": 0.5659 }
   }
 }

@@ -6,7 +6,7 @@ import { TOOL_SPECS, callTool } from "./tools.js";
 
 export const SERVER_INFO = {
   name: "cohorra-mcp",
-  version: "0.2.0",
+  version: "0.2.1",
 };
 
 export const PROTOCOL_VERSION = "2024-11-05";

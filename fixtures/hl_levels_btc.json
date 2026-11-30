@@ -2,7 +2,7 @@
   "coin": "BTC",
   "state": "ok",
   "reason": null,
-  "cadence": "hourly closed states",
+  "cadence": "hourly point-in-time snapshots",
   "window_hours": 24,
   "step_ms": 3600000,
   "bands": [

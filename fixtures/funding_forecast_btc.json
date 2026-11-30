@@ -18,11 +18,7 @@
           "q25": 0.6847,
           "q50": 0.9368,
           "q75": 0.9859,
-          "p_flip": 0.0803,
-          "bar": "ewma",
-          "bar_value": 0.6993,
-          "point_shown": true,
-          "flip_shown": true
+          "p_flip": 0.0803
         },
         {
           "k": 8,
@@ -30,18 +26,14 @@
           "q25": 0.2931,
           "q50": 0.8926,
           "q75": 0.9882,
-          "p_flip": 0.1609,
-          "bar": "ewma",
-          "bar_value": 0.6309,
-          "point_shown": true,
-          "flip_shown": true
+          "p_flip": 0.1609
         }
       ]
     }
   ],
   "skill": {
-    "hyperliquid/3": { "skill": 0.1287, "brier_skill": 0.1409, "ece": 0.0067, "point_shown": true, "flip_shown": true },
-    "hyperliquid/8": { "skill": 0.1403, "brier_skill": 0.1626, "ece": 0.0129, "point_shown": true, "flip_shown": true }
+    "hyperliquid/3": { "skill": 0.1287, "brier_skill": 0.1409 },
+    "hyperliquid/8": { "skill": 0.1403, "brier_skill": 0.1626 }
   },
   "age_s": 95,
   "stale": false,
