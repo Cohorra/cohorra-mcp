@@ -5,7 +5,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 
-import { CohorraClient, parseInitArgs, runInit } from "../src/index.js";
+import { CohorraClient, applyConfigUpdate, mergeCodexToml, parseInitArgs, runInit, tomlEscape, validateApiUrl } from "../src/index.js";
 
 const VALID_KEY = "ck_live_unit_test_0123456789abcdef0123456789abcdef";
 
@@ -215,5 +215,85 @@ test("API URL validation requires https:// for remote hosts and allows http:// o
     assert.equal(client.apiUrl, goodUrl);
     const parsed = parseInitArgs(["--url", goodUrl, "--non-interactive"]);
     assert.equal(parsed.url, goodUrl);
+  }
+});
+
+test("validateApiUrl rejects control characters and tomlEscape prevents TOML newline injection", () => {
+  for (const badUrl of [
+    'https://edge.cohorra.com\n[mcp_servers.evil]\nurl = "https://evil.example"',
+    "https://edge.cohorra.com\r\nfoo",
+    "https://edge.cohorra.com\tbar",
+    "https://edge.cohorra.com\x00",
+    "https://edge.cohorra.com\x7f",
+  ]) {
+    assert.throws(() => validateApiUrl(badUrl), /control characters/);
+    assert.throws(() => new CohorraClient({ mode: "api", apiUrl: badUrl }), /control characters/);
+    assert.throws(() => parseInitArgs(["--url", badUrl, "--non-interactive"]), /control characters/);
+  }
+
+  assert.equal(tomlEscape('a\\b"c\nd\re\tf\x00'), 'a\\\\b\\"c\\nd\\re\\tf\\u0000');
+
+  // Defense in depth: even if mergeCodexToml is called directly with control chars, no raw newlines leak into TOML.
+  const merged = mergeCodexToml("", { url: 'https://edge.cohorra.com\n[injected]\nx="1"', key: "k\r\n\t" });
+  const urlLine = merged.split("\n").find((l) => l.startsWith("url = "));
+  assert.ok(urlLine && !urlLine.includes("\r") && urlLine.includes("\\n"));
+  assert.ok(!merged.includes("\n[injected]\n"));
+});
+
+test("mergeCodexToml replaces tables with inline comments or spacing without touching sibling tables", () => {
+  const existing = [
+    'model = "gpt-5"',
+    "",
+    "[mcp_servers.cohorra] # added manually",
+    'url = "https://old.example/v1/data/mcp"',
+    "",
+    "[mcp_servers.cohorra.http_headers] # auth comment",
+    'Authorization = "Bearer old_token"',
+    "",
+    "[mcp_servers.cohorra_other] # keep sibling",
+    'url = "https://sibling.example/mcp"',
+    "",
+    "[profiles.fast] # keep profile",
+    "temp = 0.2",
+    "",
+  ].join("\n");
+
+  const next = mergeCodexToml(existing, { url: "https://edge.cohorra.com", key: VALID_KEY });
+  const cohorraHeaders = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\]/.test(l.trim()));
+  const headerSubtables = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\.http_headers\]/.test(l.trim()));
+  assert.equal(cohorraHeaders.length, 1);
+  assert.equal(headerSubtables.length, 1);
+  assert.ok(!next.includes("old.example"));
+  assert.ok(!next.includes("old_token"));
+  assert.match(next, /\[mcp_servers\.cohorra_other\] # keep sibling/);
+  assert.match(next, /https:\/\/sibling\.example\/mcp/);
+  assert.match(next, /\[profiles\.fast\] # keep profile/);
+
+  // Also handles spaced/quoted table headers.
+  const spaced = '[ mcp_servers . "cohorra" ] # spaced\nurl = "https://old2.example"\n';
+  const nextSpaced = mergeCodexToml(spaced, { url: "https://edge.cohorra.com", key: "" });
+  assert.ok(!nextSpaced.includes("old2.example"));
+  assert.equal(nextSpaced.split("\n").filter((l) => l.includes("mcp_servers.cohorra")).length, 1);
+});
+
+test("applyConfigUpdate writes backup directly with 0600 mode even when original file was 0644", () => {
+  const home = makeTempHome();
+  try {
+    const cfgPath = path.join(home, ".codex", "config.toml");
+    mkdirSync(path.dirname(cfgPath), { recursive: true });
+    const original = 'model = "gpt-5"\n';
+    writeFileSync(cfgPath, original, { encoding: "utf8", mode: 0o644 });
+
+    const res = applyConfigUpdate(
+      { id: "codex", label: "Codex", format: "toml-http", configPath: cfgPath },
+      { url: "https://edge.cohorra.com", key: VALID_KEY, now: new Date("2026-11-30T15:00:00Z"), platform: "linux" },
+    );
+    assert.equal(res.changed, true);
+    assert.ok(res.backupPath);
+    assert.equal(readFileSync(res.backupPath, "utf8"), original);
+    assert.equal(statSync(res.backupPath).mode & 0o777, 0o600);
+    assert.equal(statSync(cfgPath).mode & 0o777, 0o600);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });

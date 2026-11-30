@@ -1,16 +1,102 @@
 {
   "product": "cohorra_dex_funding",
+  "schema": "cohorra.dex_funding/1",
+  "status": "ok",
+  "stale": false,
+  "as_of_ms": 1796051285889,
+  "read_at_ms": 1796051286000,
+  "venues_ok": 6,
+  "venues_total": 6,
+  "venues": {
+    "hyperliquid": { "ok": true, "as_of_ms": 1796051245537, "latency_ms": 2, "markets_count": 304, "error": null, "oi_supported": true, "rate_unit": "1h" },
+    "lighter": { "ok": true, "as_of_ms": 1796051284129, "latency_ms": 475, "markets_count": 209, "error": null, "oi_supported": true, "rate_unit": "8h" },
+    "paradex": { "ok": true, "as_of_ms": 1796051284632, "latency_ms": 977, "markets_count": 66, "error": null, "oi_supported": true, "rate_unit": "8h" },
+    "dydx": { "ok": true, "as_of_ms": 1796051284489, "latency_ms": 834, "markets_count": 57, "error": null, "oi_supported": true, "rate_unit": "1h" },
+    "extended": { "ok": true, "as_of_ms": 1796051285889, "latency_ms": 2234, "markets_count": 339, "error": null, "oi_supported": true, "rate_unit": "1h" },
+    "aster": { "ok": true, "as_of_ms": 1796051285052, "latency_ms": 1396, "markets_count": 689, "error": null, "oi_supported": false, "rate_unit": "variable" }
+  },
+  "view": "coin",
   "coin": "BTC",
-  "as_of": "2026-11-29T04:00:00Z",
-  "venues": [
-    {"venue": "hyperliquid", "bp_per_8h": 1.0, "apr_pct": 10.95, "oi_usd": 2162210000, "volume_24h_usd": 4119400000, "period_h": 1},
-    {"venue": "lighter", "bp_per_8h": 0.48, "apr_pct": 5.26, "oi_usd": 120500000, "volume_24h_usd": 1194530000, "period_h": 8},
-    {"venue": "paradex", "bp_per_8h": 0.376, "apr_pct": 4.12, "oi_usd": 7410000, "volume_24h_usd": 1290000, "period_h": 8},
-    {"venue": "dydx", "bp_per_8h": 0.417, "apr_pct": 4.57, "oi_usd": 11680000, "volume_24h_usd": 1670000, "period_h": 1},
-    {"venue": "extended", "bp_per_8h": 1.04, "apr_pct": 11.39, "oi_usd": 15440000, "volume_24h_usd": 30450000, "period_h": 1},
-    {"venue": "aster", "bp_per_8h": 0.9, "apr_pct": 9.86, "oi_usd": null, "volume_24h_usd": 450450000, "period_h": 8}
-  ],
-  "spreads": [
-    {"coin": "BTC", "long_venue": "paradex", "short_venue": "extended", "spread_bp_per_8h": 0.664, "spread_apr_pct": 7.27, "min_leg_oi_usd": 7410000}
-  ]
+  "min_oi_usd": 1000000,
+  "by_venue": {
+    "hyperliquid": {
+      "raw_symbol": "BTC",
+      "bp_per_8h": 1.0,
+      "apr_pct": 10.95,
+      "rate_8h": 0.0001,
+      "raw_rate": 0.0000125,
+      "rate_period_h": 1.0,
+      "oi_usd": 2158547346.91,
+      "mark_price": 58925.0,
+      "volume_24h_usd": 4326113209.76
+    },
+    "lighter": {
+      "raw_symbol": "BTC",
+      "bp_per_8h": 0.96,
+      "apr_pct": 10.51,
+      "rate_8h": 0.000096,
+      "raw_rate": 0.000096,
+      "rate_period_h": 8.0,
+      "oi_usd": 116232290.27,
+      "mark_price": 58938.6,
+      "volume_24h_usd": 1041934668.55
+    },
+    "paradex": {
+      "raw_symbol": "BTC-USD-PERP",
+      "bp_per_8h": 0.719,
+      "apr_pct": 7.87,
+      "rate_8h": 0.0000719028,
+      "raw_rate": 0.000071902808,
+      "rate_period_h": 8.0,
+      "oi_usd": 7244918.71,
+      "mark_price": 58888.66,
+      "volume_24h_usd": 1229210.8
+    },
+    "dydx": {
+      "raw_symbol": "BTC-USD",
+      "bp_per_8h": 0.0,
+      "apr_pct": 0.0,
+      "rate_8h": 0.0,
+      "raw_rate": 0.0,
+      "rate_period_h": 1.0,
+      "oi_usd": 11485307.49,
+      "mark_price": 58879.27,
+      "volume_24h_usd": 1732460.35
+    },
+    "extended": {
+      "raw_symbol": "BTC-USD",
+      "bp_per_8h": 1.04,
+      "apr_pct": 11.39,
+      "rate_8h": 0.000104,
+      "raw_rate": 0.000013,
+      "rate_period_h": 1.0,
+      "oi_usd": 15392111.64,
+      "mark_price": 58854.36,
+      "volume_24h_usd": 30919419.4
+    },
+    "aster": {
+      "raw_symbol": "BTCUSDT",
+      "bp_per_8h": 0.5853,
+      "apr_pct": 6.41,
+      "rate_8h": 0.00005853,
+      "raw_rate": 0.00005853,
+      "rate_period_h": 8.0,
+      "oi_usd": null,
+      "mark_price": 58946.3,
+      "volume_24h_usd": 439554634.73
+    }
+  },
+  "best_spread": {
+    "coin": "BTC",
+    "long_venue": "dydx",
+    "short_venue": "extended",
+    "long_bp_per_8h": 0.0,
+    "short_bp_per_8h": 1.04,
+    "spread_bp_per_8h": 1.04,
+    "spread_apr_pct": 11.39,
+    "long_oi_usd": 11485307.49,
+    "short_oi_usd": 15392111.64,
+    "min_leg_oi_usd": 11485307.49,
+    "venues_compared": 5
+  }
 }

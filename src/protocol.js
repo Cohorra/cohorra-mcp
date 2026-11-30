@@ -12,7 +12,7 @@ export const SERVER_INFO = {
 export const PROTOCOL_VERSION = "2024-11-05";
 
 export const SERVER_INSTRUCTIONS =
-  "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, derived CEX consensus (zero Coinbase/Deribit), and calibrated market-microstructure models (>=5 wallet privacy floor, zero wallet addresses). " +
+  "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, derived CEX consensus (Hyperliquid, Binance, Bybit, OKX), and calibrated market-microstructure models (>=5 wallet privacy floor, zero wallet addresses). " +
   "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify model health before trusting outputs. " +
   "(2) All 11 tools are read-only and idempotent — call independent tools in parallel: " +
   "liquidation/squeeze risk -> cohorra_hl_levels + cohorra_hl_cascade; " +

@@ -1,4 +1,4 @@
-export { CohorraClient, CohorraApiError } from "./client.js";
+export { CohorraClient, CohorraApiError, validateApiUrl } from "./client.js";
 export { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 export { handleJsonRpc, serveStdio, SERVER_INFO, SERVER_INSTRUCTIONS, PROTOCOL_VERSION } from "./protocol.js";
 export {
@@ -11,6 +11,7 @@ export {
   parseInitArgs,
   runInit,
   selectTargets,
+  tomlEscape,
   verifyConnection,
 } from "./init.js";
 export {

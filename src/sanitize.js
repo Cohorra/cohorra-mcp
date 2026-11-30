@@ -302,10 +302,16 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
   };
 }
 
-export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", includeSpreads = false } = {}) {
+export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", includeSpreads = undefined } = {}) {
   const clean = raw && typeof raw === "object" ? raw : {};
   const reqVenue = String(venue || "hyperliquid").toLowerCase();
-  if (reqVenue !== "hyperliquid" || includeSpreads || clean.live_spreads || clean.forecast_spreads_8h) {
+  const suppressSpreads = includeSpreads === false;
+  const wantsSpreads = includeSpreads === true || (reqVenue === "all" && !suppressSpreads);
+  if (
+    reqVenue !== "hyperliquid" ||
+    wantsSpreads ||
+    (!suppressSpreads && (clean.live_spreads || clean.forecast_spreads_8h))
+  ) {
     return {
       product: "cohorra_funding_forecast",
       coin: clean.coin ?? coin,
@@ -316,9 +322,9 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
       age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
       stale: Boolean(clean.stale),
       ...(Array.isArray(clean.venues) ? { venues: clean.venues } : {}),
-      ...(clean.live_spreads ? { live_spreads: clean.live_spreads } : {}),
-      ...(clean.forecast_spreads_8h ? { forecast_spreads_8h: clean.forecast_spreads_8h } : {}),
-      ...(clean.carry_persistence_24h ? { carry_persistence_24h: clean.carry_persistence_24h } : {}),
+      ...(!suppressSpreads && clean.live_spreads ? { live_spreads: clean.live_spreads } : {}),
+      ...(!suppressSpreads && clean.forecast_spreads_8h ? { forecast_spreads_8h: clean.forecast_spreads_8h } : {}),
+      ...(!suppressSpreads && clean.carry_persistence_24h ? { carry_persistence_24h: clean.carry_persistence_24h } : {}),
       ...(clean.skill ? { skill: clean.skill } : {}),
     };
   }

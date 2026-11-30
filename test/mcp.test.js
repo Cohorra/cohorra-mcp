@@ -113,7 +113,7 @@ test("cohorra_range summary prints tail bounds instead of fake 10% point probabi
   assert.match(low.content[0].text, /P\(>20000\) >= 90\.0% \(below q10 tail\)/);
 });
 
-test("all 9 tools execute cleanly in fixtures mode", async () => {
+test("all 11 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
   const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
 
   const scorecard = await callTool(client, "cohorra_scorecard", {});
@@ -160,11 +160,19 @@ test("all 9 tools execute cleanly in fixtures mode", async () => {
 
   const dex = await callTool(client, "cohorra_dex_funding", { coin: "BTC" });
   assert.equal(dex.structuredContent.product, "cohorra_dex_funding");
-  assert.equal(dex.structuredContent.venues.length, 6);
+  assert.equal(dex.structuredContent.view, "coin");
+  assert.equal(Object.keys(dex.structuredContent.venues).length, 6);
+  assert.equal(Object.keys(dex.structuredContent.by_venue).length, 6);
+  assert.equal(dex.structuredContent.best_spread.long_venue, "dydx");
+  assert.equal(dex.structuredContent.best_spread.short_venue, "extended");
+  assert.match(dex.content[0].text, /6-DEX funding & OI \(BTC\): 6 venue\(s\) quoted, best spread: long dydx \/ short extended 1\.04 bp\/8h \(11\.39% APR, min leg OI \$11\.49M\)/);
 
   const cex = await callTool(client, "cohorra_cex_context", { coin: "BTC" });
   assert.equal(cex.structuredContent.product, "cohorra_cex_context");
   assert.equal(cex.structuredContent.open_interest.hl_share_pct, 15.15);
+  assert.equal(cex.structuredContent.liquidation_pressure.window_1h_usd, 1081170.38);
+  assert.equal(cex.structuredContent.crowd_positioning.blended_accounts_long_pct, 73.85);
+  assert.match(cex.content[0].text, /Cross-venue consensus \(BTC\): total OI \$14\.26B \(HL share 15\.15%\), OI-weighted funding 0\.9143 bp\/8h, 24h liq \$185\.97M, crowd long 73\.85%/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -287,7 +295,7 @@ test("CohorraClient caches responses within TTL, deduplicates concurrent calls, 
   assert.equal(calls, 4);
 });
 
-test("stdio subprocess handles initialize instructions, tools/list, and all 9 tools/call requests", async () => {
+test("stdio subprocess handles initialize instructions, tools/list, and all 11 tools/call requests", async () => {
   const child = spawn(process.execPath, [BIN_PATH, "--fixtures", FIXTURES_DIR], {
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -348,7 +356,7 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 9 to
   }
 });
 
-test("all 9 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 3 built-in MCP prompts", async () => {
+test("all 11 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 4 built-in MCP prompts", async () => {
   for (const spec of TOOL_SPECS) {
     assert.equal(spec.annotations?.readOnlyHint, true, `${spec.name} readOnlyHint`);
     assert.equal(spec.annotations?.destructiveHint, false, `${spec.name} destructiveHint`);
@@ -389,9 +397,292 @@ test("all 9 tools expose readOnly/idempotent annotations, lean hours=1 defaults,
   );
   assert.match(execCheck.result.messages[0].content.text, /side="buy"/);
 
+  const arbScan = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "cross_venue_arb_scan", arguments: { coin: "sol" } } },
+    client,
+  );
+  assert.match(arbScan.result.messages[0].content.text, /cohorra_dex_funding\(view="spreads"/);
+  assert.match(arbScan.result.messages[0].content.text, /cohorra_funding_forecast\(coin="SOL", venue="all", include_spreads=true\)/);
+  assert.match(arbScan.result.messages[0].content.text, /cohorra_cex_context\(coin="SOL"\)/);
+
   const bad = await handleJsonRpc(
-    { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "does_not_exist" } },
+    { jsonrpc: "2.0", id: 6, method: "prompts/get", params: { name: "does_not_exist" } },
     client,
   );
   assert.equal(bad.error.code, -32602);
+});
+
+test("Wave 3 tools (dex_funding, cex_context, multi-venue funding_forecast) match live Edge wire schemas and honor include_spreads=false", async () => {
+  const seenUrls = [];
+  const mockFetch = async (url) => {
+    seenUrls.push(url);
+    const u = new URL(url);
+    if (u.pathname === "/v1/data/dex/funding") {
+      if (u.searchParams.get("view") === "spreads") {
+        return new Response(
+          JSON.stringify({
+            product: "cohorra_dex_funding",
+            schema: "cohorra.dex_funding/1",
+            status: "ok",
+            stale: false,
+            venues_ok: 6,
+            venues_total: 6,
+            venues: { hyperliquid: { ok: true }, lighter: { ok: true } },
+            view: "spreads",
+            min_oi_usd: 2000000,
+            count: 1,
+            spreads: [
+              {
+                coin: "SOL",
+                long_venue: "extended",
+                short_venue: "hyperliquid",
+                long_bp_per_8h: -0.5,
+                short_bp_per_8h: 1.5,
+                spread_bp_per_8h: 2.0,
+                spread_apr_pct: 21.9,
+                min_leg_oi_usd: 5000000,
+                venues_compared: 2,
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (u.searchParams.get("view") === "matrix") {
+        return new Response(
+          JSON.stringify({
+            product: "cohorra_dex_funding",
+            schema: "cohorra.dex_funding/1",
+            status: "ok",
+            stale: false,
+            venues_ok: 6,
+            venues_total: 6,
+            venues: { hyperliquid: { ok: true }, lighter: { ok: true } },
+            view: "matrix",
+            markets_count: 2,
+            markets: {
+              BTC: { hyperliquid: { bp_per_8h: 1.0 } },
+              ETH: { hyperliquid: { bp_per_8h: 0.8 } },
+            },
+            spreads: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          product: "cohorra_dex_funding",
+          schema: "cohorra.dex_funding/1",
+          status: "ok",
+          stale: false,
+          venues_ok: 6,
+          venues_total: 6,
+          venues: { hyperliquid: { ok: true } },
+          view: "coin",
+          coin: "ETH",
+          by_venue: { hyperliquid: { bp_per_8h: 0.9, apr_pct: 9.86, oi_usd: 800000000 } },
+          best_spread: null,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (u.pathname === "/v1/data/cex/context") {
+      if (!u.searchParams.get("coin")) {
+        return new Response(
+          JSON.stringify({
+            product: "cohorra_cex_context",
+            as_of_ms: 1796010714850,
+            read_at_ms: 1796010715000,
+            venues_included: ["hyperliquid", "binance", "bybit", "okx"],
+            venues_off: [],
+            coins_count: 2,
+            coins: {
+              BTC: { coin: "BTC", open_interest: { total_usd: 10_000_000_000, hl_share_pct: 15.0 } },
+              ETH: { coin: "ETH", open_interest: { total_usd: 5_000_000_000, hl_share_pct: 20.0 } },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          product: "cohorra_cex_context",
+          coin: "ETH",
+          as_of_ms: 1796010714850,
+          venues_included: ["hyperliquid", "binance"],
+          funding: { oi_weighted_bp_per_8h: 0.82 },
+          open_interest: { total_usd: 5_000_000_000, hl_share_pct: 20.5 },
+          basis_bps: { spot_reference: "derived_cex_spot", hl_perp_vs_spot_bps: 1.5 },
+          liquidation_pressure: { window_1h_usd: 250000, window_24h_usd: 25_000_000, venues_counted: 4 },
+          crowd_positioning: { blended_accounts_long_pct: 61.2, venues_counted: 3, age_s: 20 },
+          venues_off: [],
+          read_at_ms: 1796010715000,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (u.pathname === "/v1/data/hl/funding-forecast") {
+      const includeSpreads = u.searchParams.get("include_spreads");
+      const wantsSpreads = includeSpreads === "true" || (u.searchParams.get("venue") === "all" && includeSpreads !== "false");
+      return new Response(
+        JSON.stringify({
+          product: "cohorra_funding_forecast",
+          schema: "funding_forecast/1",
+          coin: "BTC",
+          venue: u.searchParams.get("venue") ?? "hyperliquid",
+          issued_at: "2026-11-29T15:01:52Z",
+          unit: "bp_per_8h",
+          venues: [
+            { venue: "hyperliquid", interval_h: 1, last_rate: 1.0, horizons: [{ k: 3, q25: 0.1, q50: 0.8, q75: 1.0, p_flip: 0.22 }] },
+            { venue: "binance", interval_h: 8, last_rate: 0.4, horizons: [{ k: 3, q25: 0.2, q50: 0.5, q75: 0.7, p_flip: null }] },
+            { venue: "okx", interval_h: 8, last_rate: 0.1, horizons: [{ k: 1, q25: 0.05, q50: 0.3, q75: 0.5, p_flip: null }] },
+          ],
+          ...(wantsSpreads
+            ? {
+                live_spreads: { hl_vs_binance: { spread_bp8h: 0.6, spread_apr_pct: 6.57 } },
+                forecast_spreads_8h: { hl_vs_binance: { predicted_spread_bp8h: 0.15 } },
+                carry_persistence_24h: { venue: "binance", k: 3, q50: 0.5 },
+              }
+            : {}),
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const client = new CohorraClient({ mode: "api", apiUrl: "https://edge.cohorra.com", fetchImpl: mockFetch, cacheEnabled: false });
+
+  const spreads = await callTool(client, "cohorra_dex_funding", { view: "spreads", min_oi_usd: 2000000, limit: 10 });
+  assert.match(spreads.content[0].text, /6-DEX funding & OI \(spreads\): 6 venue\(s\), 1 spread\(s\); top: SOL long extended \/ short hyperliquid \(21\.9% APR\)/);
+  assert.match(seenUrls.at(-1), /view=spreads&min_oi_usd=2000000&limit=10/);
+
+  const matrix = await callTool(client, "cohorra_dex_funding", { view: "matrix" });
+  assert.match(matrix.content[0].text, /6-DEX funding & OI \(matrix\): 2 market\(s\) across 6 venue\(s\), 0 spread\(s\)/);
+
+  const singleDexNoSpread = await callTool(client, "cohorra_dex_funding", { coin: "ETH" });
+  assert.match(singleDexNoSpread.content[0].text, /6-DEX funding & OI \(ETH\): 1 venue\(s\) quoted, best spread: —/);
+
+  const cexAll = await callTool(client, "cohorra_cex_context", {});
+  assert.equal(cexAll.structuredContent.coins_count, 2);
+  assert.match(cexAll.content[0].text, /Cross-venue consensus \(all, 2 coin\(s\), venues: hyperliquid, binance, bybit, okx\): aggregate OI \$15\.00B/);
+
+  const cexEth = await callTool(client, "cohorra_cex_context", { coin: "ETH" });
+  assert.match(cexEth.content[0].text, /Cross-venue consensus \(ETH\): total OI \$5\.00B \(HL share 20\.5%\), OI-weighted funding 0\.82 bp\/8h, 24h liq \$25\.00M, crowd long 61\.2%/);
+
+  // venue=all default (include_spreads omitted) auto-enables spreads on Edge.
+  const ffAllDefault = await callTool(client, "cohorra_funding_forecast", { coin: "BTC", venue: "all" });
+  assert.equal(seenUrls.at(-1), "https://edge.cohorra.com/v1/data/hl/funding-forecast?coin=BTC&venue=all");
+  assert.ok(ffAllDefault.structuredContent.live_spreads);
+  assert.match(ffAllDefault.content[0].text, /Multi-venue funding forecast for BTC \(venues: hyperliquid, binance, okx, 8h spreads: 1/);
+
+  // Explicit include_spreads: false with venue=all MUST be sent to Edge and omit spreads.
+  const ffAllNoSpreads = await callTool(client, "cohorra_funding_forecast", {
+    coin: "BTC",
+    venue: "all",
+    include_spreads: false,
+  });
+  assert.equal(seenUrls.at(-1), "https://edge.cohorra.com/v1/data/hl/funding-forecast?coin=BTC&venue=all&include_spreads=false");
+  assert.equal(ffAllNoSpreads.structuredContent.live_spreads, undefined);
+  assert.equal(ffAllNoSpreads.structuredContent.forecast_spreads_8h, undefined);
+  assert.match(ffAllNoSpreads.content[0].text, /8h spreads: 0/);
+});
+
+test("formatters render em-dash or omit tags on null percentages (never 0.0%) and guard empty-body raw === null", async () => {
+  const mockFetch = async (url) => {
+    const u = new URL(url);
+    if (u.pathname === "/v1/data/range") {
+      return new Response(
+        JSON.stringify({
+          coin: "BTC",
+          as_of: "2026-11-29T15:00:00Z",
+          by_timeframe: {
+            "1h": {
+              price: 60000,
+              horizons_min: [60],
+              bands: { q10: [59000], q25: [59500], q50: [60000], q75: [60500], q90: [61000] },
+              parts: [{ h_min: 60, calibration: { outer: { coverage: null, n: 0 }, inner: { coverage: null } } }],
+            },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (u.pathname === "/v1/data/hl/funding-forecast") {
+      return new Response(
+        JSON.stringify({
+          coin: "BTC",
+          issued_at: "2026-11-29T15:00:00Z",
+          venues: [
+            {
+              venue: "hyperliquid",
+              interval_h: 1,
+              last_rate: null,
+              horizons: [{ k: 3, settles_at: "2026-11-29T18:00:00Z", q25: null, q50: null, q75: null, p_flip: null }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (u.pathname === "/v1/data/hl/positioning") {
+      return new Response(
+        JSON.stringify({
+          coin: "BTC",
+          as_of: "2026-11-29T15:00:00Z",
+          hours: [
+            {
+              hour_ms: 1796010000000,
+              mark_px: 60000,
+              long: { notional_usd: 0, wallets: 0, share_within_5pct: null },
+              short: { notional_usd: 0, wallets: 0, share_within_5pct: null },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (u.pathname === "/v1/data/cex/context") {
+      return new Response(
+        JSON.stringify({
+          product: "cohorra_cex_context",
+          coin: "BTC",
+          funding: { oi_weighted_bp_per_8h: null },
+          open_interest: { total_usd: null, hl_share_pct: null },
+          liquidation_pressure: { window_24h_usd: null },
+          crowd_positioning: { blended_accounts_long_pct: null },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    // Empty 200 body -> client returns null (raw === null).
+    return new Response("", { status: 200 });
+  };
+
+  const client = new CohorraClient({ mode: "api", apiUrl: "https://edge.cohorra.com", fetchImpl: mockFetch, cacheEnabled: false });
+
+  const range = await callTool(client, "cohorra_range", { coin: "BTC", timeframe: "1h" });
+  assert.doesNotMatch(range.content[0].text, /0\.0%/);
+  assert.doesNotMatch(range.content[0].text, /80% live cov/);
+
+  const ff = await callTool(client, "cohorra_funding_forecast", { coin: "BTC" });
+  assert.match(ff.content[0].text, /p_flip —/);
+  assert.doesNotMatch(ff.content[0].text, /0\.0%/);
+
+  const pos = await callTool(client, "cohorra_hl_positioning", { coin: "BTC", hours: 1 });
+  assert.match(pos.content[0].text, /Crowding split: —/);
+  assert.doesNotMatch(pos.content[0].text, /0\.0% long/);
+
+  const cex = await callTool(client, "cohorra_cex_context", { coin: "BTC" });
+  assert.match(cex.content[0].text, /HL share —/);
+  assert.match(cex.content[0].text, /crowd long —/);
+  assert.doesNotMatch(cex.content[0].text, /0\.0%/);
+
+  // Empty-body HTTP 200 (raw === null) must not crash pass-through tools.
+  const emptyScorecard = await callTool(client, "cohorra_scorecard", {});
+  assert.deepEqual(emptyScorecard.structuredContent, {});
+  assert.match(emptyScorecard.content[0].text, /status: unknown/);
+
+  const emptyDex = await callTool(client, "cohorra_dex_funding", { coin: "BTC" });
+  assert.deepEqual(emptyDex.structuredContent, {});
 });

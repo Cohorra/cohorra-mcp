@@ -16,9 +16,14 @@ export class CohorraApiError extends Error {
 }
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 
 export function validateApiUrl(raw) {
-  const trimmed = String(raw ?? "").trim().replace(/\/+$/, "");
+  const rawStr = String(raw ?? "");
+  if (CONTROL_CHAR_RE.test(rawStr)) {
+    throw new Error("Cohorra API URL must not contain control characters");
+  }
+  const trimmed = rawStr.trim().replace(/\/+$/, "");
   let parsed;
   try {
     parsed = new URL(trimmed);
@@ -213,13 +218,17 @@ export class CohorraClient {
     return this._getJson(`${this.apiUrl}/v1/data/range?${qs}`, this._apiHeaders(), 60_000);
   }
 
-  async fetchFundingForecast(coin, { venue = "hyperliquid", includeSpreads = false } = {}) {
+  async fetchFundingForecast(coin, { venue = "hyperliquid", includeSpreads = undefined } = {}) {
     if (this.mode === "fixtures") {
       return this._readFixture(`funding_forecast_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin });
     if (venue && venue !== "hyperliquid") qs.set("venue", venue);
-    if (includeSpreads) qs.set("include_spreads", "true");
+    if (includeSpreads === true) {
+      qs.set("include_spreads", "true");
+    } else if (includeSpreads === false) {
+      qs.set("include_spreads", "false");
+    }
     return this._getJson(`${this.apiUrl}/v1/data/hl/funding-forecast?${qs}`, this._apiHeaders(), 60_000);
   }
 

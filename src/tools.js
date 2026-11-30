@@ -121,8 +121,8 @@ export const TOOL_SPECS = [
         },
         include_spreads: {
           type: "boolean",
-          default: false,
-          description: "Include live & 8h forward HL-vs-CEX funding arb spreads (auto-enabled when venue=all; Scale live).",
+          description:
+            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; Scale live).",
         },
       },
       required: ["coin"],
@@ -249,7 +249,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_cex_context",
     description:
-      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins; zero Coinbase/Deribit, zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation bias, and blended crowd skew. 24h-delayed BTC/ETH preview on Free; live on Scale ($199/mo).",
+      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free; live on Scale ($199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -381,18 +381,30 @@ export function renderPrompt(name, args = {}) {
   throw new Error(`Unknown prompt: ${name}`);
 }
 
+function isFiniteNum(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
 function fmtUsd(v) {
-  if (typeof v !== "number" || !Number.isFinite(v)) return "—";
+  if (!isFiniteNum(v)) return "—";
   if (Math.abs(v) >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
   if (Math.abs(v) >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
   if (Math.abs(v) >= 1e3) return `$${(v / 1e3).toFixed(1)}K`;
   return `$${v.toFixed(0)}`;
 }
 
+function fmtSharePct(v, digits = 1) {
+  return isFiniteNum(v) ? `${(v * 100).toFixed(digits)}%` : "—";
+}
+
+function fmtPct(v) {
+  return isFiniteNum(v) ? `${v}%` : "—";
+}
+
 function summarize(toolName, data) {
   switch (toolName) {
     case "cohorra_scorecard": {
-      const models = data.models ?? {};
+      const models = data.models && typeof data.models === "object" ? data.models : {};
       const lines = [`Cohorra verification scorecard (status: ${data.status ?? "unknown"})`];
       for (const [k, v] of Object.entries(models)) {
         lines.push(`  ${k}: status=${v?.status ?? "unknown"}`);
@@ -403,65 +415,73 @@ function summarize(toolName, data) {
       const mark = data.ladder?.mark_px ?? data.hours?.at(-1)?.mark_px;
       const near = data.ladder?.near_mark_summary;
       return [
-        `Hyperliquid liquidation levels for ${data.coin} (as of ${data.as_of ?? "unknown"}, mark ${mark ?? "—"})`,
+        `Hyperliquid liquidation levels for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}, mark ${mark ?? "—"})`,
         `Near-mark <=2%: longs ${fmtUsd(near?.long_within_2pct_usd)} | shorts ${fmtUsd(near?.short_within_2pct_usd)}`,
         `Near-mark <=5%: longs ${fmtUsd(near?.long_within_5pct_usd)} | shorts ${fmtUsd(near?.short_within_5pct_usd)}`,
-        `Ladder bands returned: ${data.ladder?.rows?.length ?? 0}; hourly snapshots: ${data.hours_returned}`,
+        `Ladder bands returned: ${data.ladder?.rows?.length ?? 0}; hourly snapshots: ${data.hours_returned ?? 0}`,
       ].join("\n");
     }
     case "cohorra_hl_cascade": {
-      if (!data.available) return `${data.coin}: ${data.reason}`;
+      if (!data.available) return `${data.coin ?? "—"}: ${data.reason ?? "unavailable"}`;
       const lines = [
-        `Hyperliquid ${data.horizon_min}m cascade estimate for ${data.coin} from $${data.from_price ?? "—"} (as of ${data.as_of ?? "unknown"}, age ${data.age_s ?? "—"}s)`,
+        `Hyperliquid ${data.horizon_min ?? 30}m cascade estimate for ${data.coin ?? "—"} from $${data.from_price ?? "—"} (as of ${data.as_of ?? "unknown"}, age ${data.age_s ?? "—"}s)`,
       ];
-      for (const m of data.moves) {
-        const sign = m.move_pct > 0 ? `+${m.move_pct}%` : `${m.move_pct}%`;
+      for (const m of Array.isArray(data.moves) ? data.moves : []) {
+        const sign = isFiniteNum(m.move_pct) ? (m.move_pct > 0 ? `+${m.move_pct}%` : `${m.move_pct}%`) : "—";
         lines.push(
-          `  ${sign} (${m.side}): median ${fmtUsd(m.middle_usd)} [p10 ${fmtUsd(m.p10_usd)} .. p90 ${fmtUsd(m.p90_usd)}] (static map ${fmtUsd(m.map_only_usd)})`,
+          `  ${sign} (${m.side ?? "—"}): median ${fmtUsd(m.middle_usd)} [p10 ${fmtUsd(m.p10_usd)} .. p90 ${fmtUsd(m.p90_usd)}] (static map ${fmtUsd(m.map_only_usd)})`,
         );
       }
       if (data.forward_record) {
         lines.push(
-          `Forward scorecard: ${data.forward_record.inside_10_90}/${data.forward_record.scored} inside 10-90% band`,
+          `Forward scorecard: ${data.forward_record.inside_10_90 ?? "—"}/${data.forward_record.scored ?? "—"} inside 10-90% band`,
         );
       }
       return lines.join("\n");
     }
     case "cohorra_range": {
-      if (!data.available) return `${data.coin} (${data.timeframe}): ${data.reason}`;
+      if (!data.available) return `${data.coin ?? "—"} (${data.timeframe ?? "—"}): ${data.reason ?? "unavailable"}`;
       const lines = [
-        `Cohorra Range for ${data.coin} (${data.timeframe}, price ${data.price ?? "—"}, as of ${data.as_of ?? "unknown"})`,
+        `Cohorra Range for ${data.coin ?? "—"} (${data.timeframe ?? "—"}, price ${data.price ?? "—"}, as of ${data.as_of ?? "unknown"})`,
       ];
-      for (const h of data.fan) {
-        const cal = h.calibration ? ` [80% live cov ${(h.calibration.outer_80_coverage * 100).toFixed(1)}%]` : "";
+      for (const h of Array.isArray(data.fan) ? data.fan : []) {
+        const cal = isFiniteNum(h.calibration?.outer_80_coverage)
+          ? ` [80% live cov ${fmtSharePct(h.calibration.outer_80_coverage, 1)}]`
+          : "";
         let odds = "";
         if (h.target_odds) {
           const to = h.target_odds;
-          if (to.tail === "above_q90") {
-            odds = ` | P(>${to.target_price}) <= ${(to.p_above_upper_bound * 100).toFixed(1)}% (above q90 tail)`;
-          } else if (to.tail === "below_q10") {
-            odds = ` | P(>${to.target_price}) >= ${(to.p_above_lower_bound * 100).toFixed(1)}% (below q10 tail)`;
-          } else if (typeof to.p_above === "number") {
-            odds = ` | P(>${to.target_price})=${(to.p_above * 100).toFixed(1)}%`;
+          if (to.tail === "above_q90" && isFiniteNum(to.p_above_upper_bound)) {
+            odds = ` | P(>${to.target_price}) <= ${fmtSharePct(to.p_above_upper_bound, 1)} (above q90 tail)`;
+          } else if (to.tail === "below_q10" && isFiniteNum(to.p_above_lower_bound)) {
+            odds = ` | P(>${to.target_price}) >= ${fmtSharePct(to.p_above_lower_bound, 1)} (below q10 tail)`;
+          } else if (isFiniteNum(to.p_above)) {
+            odds = ` | P(>${to.target_price})=${fmtSharePct(to.p_above, 1)}`;
           }
         }
-        lines.push(`  +${h.horizon_min}m: q10 ${h.q10} | q50 ${h.q50} | q90 ${h.q90}${cal}${odds}`);
+        lines.push(`  +${h.horizon_min}m: q10 ${h.q10 ?? "—"} | q50 ${h.q50 ?? "—"} | q90 ${h.q90 ?? "—"}${cal}${odds}`);
       }
       return lines.join("\n");
     }
     case "cohorra_funding_forecast": {
-      if (!data.available) return `${data.coin}: ${data.reason}`;
+      if (!data.available) return `${data.coin ?? "—"}: ${data.reason ?? "unavailable"}`;
       if (Array.isArray(data.venues) && !Array.isArray(data.horizons)) {
-        const vnames = data.venues.map((v) => v.venue).join(", ");
-        const nSpreads = data.forecast_spreads_8h ? Object.keys(data.forecast_spreads_8h).length : 0;
-        return `Multi-venue funding forecast for ${data.coin} (venues: ${vnames || "—"}, 8h spreads: ${nSpreads}, as of ${data.as_of ?? "unknown"})`;
+        const vnames = data.venues.map((v) => v?.venue).filter(Boolean).join(", ");
+        const nSpreads =
+          data.forecast_spreads_8h && typeof data.forecast_spreads_8h === "object"
+            ? Object.keys(data.forecast_spreads_8h).length
+            : 0;
+        return `Multi-venue funding forecast for ${data.coin ?? "—"} (venues: ${vnames || "—"}, 8h spreads: ${nSpreads}, as of ${data.as_of ?? "unknown"})`;
       }
+      const lastRate = isFiniteNum(data.last_rate_bp_8h) ? `${data.last_rate_bp_8h} bp/8h` : "—";
+      const lastApr = isFiniteNum(data.last_rate_apr_pct) ? `${data.last_rate_apr_pct}% APR` : "—";
       const lines = [
-        `Hyperliquid funding forecast for ${data.coin} (last ${data.last_rate_bp_8h} bp/8h = ${data.last_rate_apr_pct}% APR, as of ${data.as_of ?? "unknown"})`,
+        `Hyperliquid funding forecast for ${data.coin ?? "—"} (last ${lastRate} = ${lastApr}, as of ${data.as_of ?? "unknown"})`,
       ];
-      for (const h of data.horizons) {
+      for (const h of Array.isArray(data.horizons) ? data.horizons : []) {
+        const apr = isFiniteNum(h.q50_apr_pct) ? `${h.q50_apr_pct}% APR` : "—";
         lines.push(
-          `  k=${h.k_settlements} (${h.settles_at ?? "—"}): q50 ${h.q50_bp_8h} bp/8h (${h.q50_apr_pct}% APR) [q25 ${h.q25_bp_8h}..q75 ${h.q75_bp_8h}], p_flip ${(h.p_flip * 100).toFixed(1)}%`,
+          `  k=${h.k_settlements} (${h.settles_at ?? "—"}): q50 ${h.q50_bp_8h ?? "—"} bp/8h (${apr}) [q25 ${h.q25_bp_8h ?? "—"}..q75 ${h.q75_bp_8h ?? "—"}], p_flip ${fmtSharePct(h.p_flip, 1)}`,
         );
       }
       return lines.join("\n");
@@ -469,35 +489,87 @@ function summarize(toolName, data) {
     case "cohorra_hl_positioning": {
       const c = data.crowding;
       const latest = data.latest;
+      const crowdingLine =
+        c && isFiniteNum(c.long_share) && isFiniteNum(c.short_share)
+          ? `Crowding split: ${fmtSharePct(c.long_share, 1)} long / ${fmtSharePct(c.short_share, 1)} short`
+          : "Crowding split: —";
       return [
-        `Hyperliquid positioning for ${data.coin} (as of ${data.as_of ?? "unknown"}, mark ${latest?.mark_px ?? "—"})`,
-        `Long: ${fmtUsd(latest?.long?.notional_usd)} (${latest?.long?.wallets ?? "—"} wallets, within 5%: ${latest?.long?.share_within_5pct != null ? `${(latest.long.share_within_5pct * 100).toFixed(2)}%` : "—"})`,
-        `Short: ${fmtUsd(latest?.short?.notional_usd)} (${latest?.short?.wallets ?? "—"} wallets, within 5%: ${latest?.short?.share_within_5pct != null ? `${(latest.short.share_within_5pct * 100).toFixed(2)}%` : "—"})`,
-        c ? `Crowding split: ${(c.long_share * 100).toFixed(1)}% long / ${(c.short_share * 100).toFixed(1)}% short` : "Crowding split: —",
+        `Hyperliquid positioning for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}, mark ${latest?.mark_px ?? "—"})`,
+        `Long: ${fmtUsd(latest?.long?.notional_usd)} (${latest?.long?.wallets ?? "—"} wallets, within 5%: ${fmtSharePct(latest?.long?.share_within_5pct, 2)})`,
+        `Short: ${fmtUsd(latest?.short?.notional_usd)} (${latest?.short?.wallets ?? "—"} wallets, within 5%: ${fmtSharePct(latest?.short?.share_within_5pct, 2)})`,
+        crowdingLine,
       ].join("\n");
     }
     case "cohorra_hl_book_walls": {
       const n = Array.isArray(data.walls) ? data.walls.length : 0;
-      return `Hyperliquid standing walls for ${data.coin}: ${n} wall(s) (verification: ${data.verification?.status ?? "unknown"})`;
+      return `Hyperliquid standing walls for ${data.coin ?? "—"}: ${n} wall(s) (verification: ${data.verification?.status ?? "unknown"})`;
     }
     case "cohorra_hl_order_cost": {
       const b = Array.isArray(data.buy) ? data.buy.length : 0;
       const s = Array.isArray(data.sell) ? data.sell.length : 0;
-      return `Hyperliquid order-cost ladder for ${data.coin} (mid ${data.mid ?? "—"}): ${b} buy rung(s), ${s} sell rung(s)`;
+      return `Hyperliquid order-cost ladder for ${data.coin ?? "—"} (mid ${data.mid ?? "—"}): ${b} buy rung(s), ${s} sell rung(s)`;
     }
     case "cohorra_hl_wallet_groups": {
       const n = Array.isArray(data.groups) ? data.groups.length : 0;
       return `Hyperliquid wallet groups [experimental, >=5 wallets, zero addresses]: ${n} group(s)`;
     }
     case "cohorra_dex_funding": {
-      const nSpreads = Array.isArray(data.spreads) ? data.spreads.length : 0;
-      const nVenues = Array.isArray(data.venues) ? data.venues.length : Object.keys(data.venues ?? {}).length;
-      return `6-DEX funding & OI (${data.coin ?? data.view ?? "all"}): ${nVenues} venue(s), ${nSpreads} spread(s)`;
+      if (data.by_venue && typeof data.by_venue === "object" && !Array.isArray(data.by_venue)) {
+        const nQuoted = Object.keys(data.by_venue).length;
+        const bs = data.best_spread && typeof data.best_spread === "object" ? data.best_spread : null;
+        const spreadText =
+          bs && bs.long_venue && bs.short_venue
+            ? `best spread: long ${bs.long_venue} / short ${bs.short_venue} ${isFiniteNum(bs.spread_bp_per_8h) ? `${bs.spread_bp_per_8h} bp/8h` : "—"} (${isFiniteNum(bs.spread_apr_pct) ? `${bs.spread_apr_pct}% APR` : "—"}, min leg OI ${fmtUsd(bs.min_leg_oi_usd)})`
+            : "best spread: —";
+        return `6-DEX funding & OI (${data.coin ?? "coin"}): ${nQuoted} venue(s) quoted, ${spreadText}`;
+      }
+      if (data.markets && typeof data.markets === "object" && !Array.isArray(data.markets)) {
+        const nMarkets = isFiniteNum(data.markets_count) ? data.markets_count : Object.keys(data.markets).length;
+        const nVenues = isFiniteNum(data.venues_ok)
+          ? data.venues_ok
+          : Object.keys(data.venues ?? {}).length;
+        const nSpreads = Array.isArray(data.spreads) ? data.spreads.length : 0;
+        return `6-DEX funding & OI (matrix): ${nMarkets} market(s) across ${nVenues} venue(s), ${nSpreads} spread(s)`;
+      }
+      const nSpreads = Array.isArray(data.spreads) ? data.spreads.length : (isFiniteNum(data.count) ? data.count : 0);
+      const nVenues = isFiniteNum(data.venues_ok)
+        ? data.venues_ok
+        : Array.isArray(data.venues)
+          ? data.venues.length
+          : Object.keys(data.venues ?? {}).length;
+      const top = Array.isArray(data.spreads) && data.spreads.length > 0 ? data.spreads[0] : null;
+      const topText =
+        top && top.coin && top.long_venue && top.short_venue
+          ? `; top: ${top.coin} long ${top.long_venue} / short ${top.short_venue} (${isFiniteNum(top.spread_apr_pct) ? `${top.spread_apr_pct}% APR` : "—"})`
+          : "";
+      return `6-DEX funding & OI (${data.coin ?? data.view ?? "all"}): ${nVenues} venue(s), ${nSpreads} spread(s)${topText}`;
     }
     case "cohorra_cex_context": {
+      if (data.coins && typeof data.coins === "object" && !Array.isArray(data.coins) && !data.coin) {
+        const entries = Object.values(data.coins);
+        const nCoins = isFiniteNum(data.coins_count) ? data.coins_count : entries.length;
+        const venues =
+          Array.isArray(data.venues_included) && data.venues_included.length > 0
+            ? data.venues_included.join(", ")
+            : "—";
+        let aggOi = 0;
+        let hasOi = false;
+        for (const c of entries) {
+          if (isFiniteNum(c?.open_interest?.total_usd)) {
+            aggOi += c.open_interest.total_usd;
+            hasOi = true;
+          }
+        }
+        return `Cross-venue consensus (all, ${nCoins} coin(s), venues: ${venues}): aggregate OI ${hasOi ? fmtUsd(aggOi) : "—"}`;
+      }
       const oi = fmtUsd(data.open_interest?.total_usd);
-      const hlShare = data.open_interest?.hl_share_pct != null ? `${data.open_interest.hl_share_pct}%` : "—";
-      return `Cross-venue consensus (${data.coin ?? "all"}): total OI ${oi} (HL share ${hlShare}), OI-weighted funding ${data.funding?.oi_weighted_bp_per_8h ?? "—"} bp/8h`;
+      const hlShare = fmtPct(data.open_interest?.hl_share_pct);
+      const fund = isFiniteNum(data.funding?.oi_weighted_bp_per_8h)
+        ? `${data.funding.oi_weighted_bp_per_8h} bp/8h`
+        : "—";
+      const liq24h = fmtUsd(data.liquidation_pressure?.window_24h_usd);
+      const crowd = fmtPct(data.crowd_positioning?.blended_accounts_long_pct);
+      return `Cross-venue consensus (${data.coin ?? "all"}): total OI ${oi} (HL share ${hlShare}), OI-weighted funding ${fund}, 24h liq ${liq24h}, crowd long ${crowd}`;
     }
     default:
       return JSON.stringify(data);
@@ -549,7 +621,11 @@ export async function callTool(client, name, args = {}) {
       if (!["hyperliquid", "binance", "okx", "all"].includes(venue)) {
         throw new Error("venue must be one of hyperliquid, binance, okx, all");
       }
-      const includeSpreads = Boolean(args.include_spreads) || venue === "all";
+      if (args.include_spreads !== undefined && args.include_spreads !== null && typeof args.include_spreads !== "boolean") {
+        throw new Error("include_spreads must be a boolean");
+      }
+      const includeSpreads =
+        typeof args.include_spreads === "boolean" ? args.include_spreads : undefined;
       raw = await client.fetchFundingForecast(coin, { venue, includeSpreads });
       data = normalizeFundingForecast(raw, { coin, venue, includeSpreads });
       break;
@@ -615,7 +691,11 @@ export async function callTool(client, name, args = {}) {
       throw new Error(`Unknown tool: ${name}`);
   }
 
-  if (raw && typeof raw === "object") {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    data = {};
+  }
+
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     if (typeof raw.tier === "string") data.tier = raw.tier;
     if (typeof raw.delayed === "boolean") data.delayed = raw.delayed;
     if (typeof raw.delay_hours === "number" && Number.isFinite(raw.delay_hours)) data.delay_hours = raw.delay_hours;

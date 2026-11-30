@@ -2,7 +2,7 @@
 // Cursor, omp, and Codex. Zero external dependencies (Node stdlib only).
 
 import { randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { validateApiUrl } from "./client.js";
@@ -143,8 +143,16 @@ export function mergeJsonConfig(existingText, format, { url, key }) {
   return `${JSON.stringify(next, null, 2)}\n`;
 }
 
-function tomlEscape(str) {
-  return String(str).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+export function tomlEscape(str) {
+  return String(str)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\x08/g, "\\b")
+    .replace(/\f/g, "\\f")
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/\t/g, "\\t")
+    .replace(/[\x00-\x1f\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 export function mergeCodexToml(existingText, { url, key }) {
@@ -154,11 +162,15 @@ export function mergeCodexToml(existingText, { url, key }) {
   let skipping = false;
   for (const line of lines) {
     const trimmed = line.trim();
-    if (/^\[/.test(trimmed)) {
+    const tableMatch = /^\[{1,2}\s*([^,\]]+?)\s*\]{1,2}\s*(?:#.*)?$/.exec(trimmed);
+    if (tableMatch) {
+      const headerPath = tableMatch[1]
+        .split(".")
+        .map((seg) => seg.trim().replace(/^["']|["']$/g, ""));
       skipping =
-        trimmed === "[mcp_servers.cohorra]" ||
-        trimmed === "[mcp_servers.cohorra.http_headers]" ||
-        trimmed.startsWith("[mcp_servers.cohorra.");
+        headerPath.length >= 2 &&
+        headerPath[0] === "mcp_servers" &&
+        headerPath[1] === "cohorra";
     }
     if (!skipping) kept.push(line);
   }
@@ -197,7 +209,7 @@ export function applyConfigUpdate(target, { url, key, dryRun = false, now = new 
     mkdirSync(dir, { recursive: true });
     if (existed) {
       backupPath = `${target.configPath}.bak-${stampUtc(now)}`;
-      copyFileSync(target.configPath, backupPath);
+      writeFileSync(backupPath, existingText, { encoding: "utf8", mode: 0o600 });
       ensurePrivateMode(backupPath, platform);
     }
     const tmpPath = path.join(dir, `.${path.basename(target.configPath)}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`);
