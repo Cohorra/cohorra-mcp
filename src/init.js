@@ -279,7 +279,7 @@ export async function promptMaskedKey({ input = process.stdin, output = process.
 
 export async function verifyConnection({ url, key, fetchImpl = globalThis.fetch, timeoutMs = 4000 }) {
   const endpoint = key ? `${url}/v1/data/hl/levels?coin=BTC&hours=1` : `${url}/v1/data/scorecard`;
-  const headers = { accept: "application/json", "user-agent": "cohorra-mcp-init/0.2.3" };
+  const headers = { accept: "application/json", "user-agent": "cohorra-mcp-init/0.2.4" };
   if (key) headers.authorization = `Bearer ${key}`;
 
   const controller = new AbortController();
