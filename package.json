@@ -7,7 +7,7 @@
   "homepage": "https://cohorra.com/data",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Cohorra/cohorra-mcp.git"
+    "url": "git+https://github.com/Cohorra/cohorra-mcp.git"
   },
   "bugs": {
     "url": "https://github.com/Cohorra/cohorra-mcp/issues"
@@ -16,7 +16,7 @@
     "node": ">=20.0.0"
   },
   "bin": {
-    "cohorra-mcp": "./bin/cohorra-mcp.js"
+    "cohorra-mcp": "bin/cohorra-mcp.js"
   },
   "main": "./src/index.js",
   "exports": {
