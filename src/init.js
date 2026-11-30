@@ -1,9 +1,11 @@
 // One-command setup wizard (`npx -y @cohorra/mcp init`) for Claude Desktop, Claude Code,
 // Cursor, omp, and Codex. Zero external dependencies (Node stdlib only).
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { validateApiUrl } from "./client.js";
 
 export const DEFAULT_API_URL = "https://edge.cohorra.com";
 export const VALID_CLIENTS = ["all", "claude-desktop", "claude-code", "cursor", "codex", "omp"];
@@ -40,10 +42,7 @@ export function parseInitArgs(argv, env = process.env) {
   if (!VALID_CLIENTS.includes(opts.client)) {
     throw new Error(`--client must be one of: ${VALID_CLIENTS.join(", ")}`);
   }
-  opts.url = opts.url.replace(/\/+$/, "");
-  if (!/^https?:\/\/[^/\s]+/i.test(opts.url)) {
-    throw new Error("--url must be an http:// or https:// base URL");
-  }
+  opts.url = validateApiUrl(opts.url);
   if (opts.key && !API_KEY_SHAPE.test(opts.key)) {
     throw new Error("Invalid API key format (expected ck_live_... or empty for keyless 24h-delayed Free tier)");
   }
@@ -194,14 +193,26 @@ export function applyConfigUpdate(target, { url, key, dryRun = false, now = new 
   let backupPath = null;
 
   if (!dryRun && changed) {
-    mkdirSync(path.dirname(target.configPath), { recursive: true });
+    const dir = path.dirname(target.configPath);
+    mkdirSync(dir, { recursive: true });
     if (existed) {
       backupPath = `${target.configPath}.bak-${stampUtc(now)}`;
       copyFileSync(target.configPath, backupPath);
       ensurePrivateMode(backupPath, platform);
     }
-    writeFileSync(target.configPath, nextText, { encoding: "utf8", mode: 0o600 });
-    ensurePrivateMode(target.configPath, platform);
+    const tmpPath = path.join(dir, `.${path.basename(target.configPath)}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`);
+    try {
+      writeFileSync(tmpPath, nextText, { encoding: "utf8", mode: 0o600 });
+      ensurePrivateMode(tmpPath, platform);
+      renameSync(tmpPath, target.configPath);
+    } catch (err) {
+      try {
+        unlinkSync(tmpPath);
+      } catch {
+        // ignore cleanup errors on failed write
+      }
+      throw err;
+    }
   }
 
   return {

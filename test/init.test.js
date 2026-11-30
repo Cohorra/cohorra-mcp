@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 
-import { runInit } from "../src/index.js";
+import { CohorraClient, parseInitArgs, runInit } from "../src/index.js";
 
 const VALID_KEY = "ck_live_unit_test_0123456789abcdef0123456789abcdef";
 
@@ -181,7 +181,39 @@ test("init supports keyless mode, dry-run, macOS/Windows paths, and interactive 
     assert.match(toml, /\[mcp_servers\.cohorra\]/);
     assert.ok(!toml.includes("http_headers"));
     assert.ok(!toml.includes(VALID_KEY));
+    // Atomic rename leaves zero leftover temp files in config directory.
+    const codexFiles = readdirSync(path.join(home, ".codex"));
+    assert.ok(codexFiles.every((f) => !f.includes(".tmp-")));
   } finally {
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("API URL validation requires https:// for remote hosts and allows http:// only on loopback", () => {
+  // Reject non-loopback plain HTTP in both CohorraClient and init CLI.
+  assert.throws(
+    () => new CohorraClient({ mode: "api", apiUrl: "http://evil.example", apiKey: VALID_KEY }),
+    /Insecure Cohorra API URL/,
+  );
+  assert.throws(
+    () => parseInitArgs(["--url", "http://evil.example", "--non-interactive"]),
+    /Insecure Cohorra API URL/,
+  );
+  assert.throws(
+    () => parseInitArgs(["--url", "ftp://edge.cohorra.com", "--non-interactive"]),
+    /Insecure Cohorra API URL/,
+  );
+
+  // Accept HTTPS remote and HTTP loopback URLs.
+  for (const goodUrl of [
+    "https://edge.cohorra.com",
+    "http://127.0.0.1:8787",
+    "http://localhost:8787",
+    "http://[::1]:8787",
+  ]) {
+    const client = new CohorraClient({ mode: "api", apiUrl: goodUrl });
+    assert.equal(client.apiUrl, goodUrl);
+    const parsed = parseInitArgs(["--url", goodUrl, "--non-interactive"]);
+    assert.equal(parsed.url, goodUrl);
   }
 });

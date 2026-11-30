@@ -15,6 +15,29 @@ export class CohorraApiError extends Error {
   }
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+export function validateApiUrl(raw) {
+  const trimmed = String(raw ?? "").trim().replace(/\/+$/, "");
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Cohorra API URL must be a valid https:// URL (or http:// on loopback)");
+  }
+  const proto = parsed.protocol.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+  if (proto === "https:") {
+    return trimmed;
+  }
+  if (proto === "http:" && LOOPBACK_HOSTS.has(host)) {
+    return trimmed;
+  }
+  throw new Error(
+    `Insecure Cohorra API URL (${trimmed}): remote endpoints must use https:// (plain http:// is allowed only for localhost, 127.0.0.1, or [::1])`,
+  );
+}
+
 export class CohorraClient {
   constructor({
     mode = "api",
@@ -25,7 +48,7 @@ export class CohorraClient {
     fetchImpl = globalThis.fetch,
   } = {}) {
     this.mode = mode;
-    this.apiUrl = apiUrl.replace(/\/+$/, "");
+    this.apiUrl = mode === "fixtures" ? String(apiUrl ?? "").replace(/\/+$/, "") : validateApiUrl(apiUrl);
     this.apiKey = apiKey;
     this.fixturesDir = fixturesDir;
     this.timeoutMs = timeoutMs;
