@@ -1,0 +1,40 @@
+{
+  "product": "cohorra_cex_context",
+  "coin": "BTC",
+  "as_of_ms": 1796010714850,
+  "venues_included": ["hyperliquid", "binance", "bybit", "okx"],
+  "venues_off": [],
+  "funding": {
+    "oi_weighted_bp_per_8h": 0.9143,
+    "equal_weighted_bp_per_8h": 0.8595,
+    "oi_weighted_apr_pct": 10.01,
+    "dispersion_bp_per_8h": 0.5279,
+    "hl_bp_per_8h": 1.0,
+    "cex_oi_weighted_bp_per_8h": 0.899,
+    "hl_vs_cex_spread_bp_per_8h": 0.101,
+    "hl_vs_cex_spread_apr_pct": 1.11,
+    "by_venue_bp_per_8h": {"hyperliquid": 1.0, "binance": 0.966, "bybit": 1.0, "okx": 0.4721}
+  },
+  "open_interest": {
+    "total_usd": 14257816058.59,
+    "hl_share_pct": 15.15,
+    "cex_share_pct": 84.85,
+    "share_pct_by_venue": {"binance": 42.45, "bybit": 28.91, "hyperliquid": 15.15, "okx": 13.49}
+  },
+  "basis_bps": {
+    "spot_reference": "derived_cex_spot",
+    "hl_perp_vs_spot_bps": 1.13,
+    "cex_median_perp_vs_spot_bps": -3.79,
+    "hl_vs_cex_mark_bps": 4.93
+  },
+  "liquidation_pressure": {
+    "venue_count": 6,
+    "1h": {"total_usd": 1081170.38, "short_share": 0.9778, "net_bias": "short_squeeze"},
+    "4h": {"total_usd": 14826764.41, "short_share": 0.8254, "net_bias": "short_squeeze"},
+    "24h": {"total_usd": 185970033.48, "short_share": 0.5591, "net_bias": "balanced", "pct_of_total_oi": 1.3043}
+  },
+  "crowd_positioning": {
+    "cex_accounts_long_share": 0.7385,
+    "venue_count": 3
+  }
+}

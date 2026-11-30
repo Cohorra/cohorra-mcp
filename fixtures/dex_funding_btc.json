@@ -1,0 +1,16 @@
+{
+  "product": "cohorra_dex_funding",
+  "coin": "BTC",
+  "as_of": "2026-11-29T04:00:00Z",
+  "venues": [
+    {"venue": "hyperliquid", "bp_per_8h": 1.0, "apr_pct": 10.95, "oi_usd": 2162210000, "volume_24h_usd": 4119400000, "period_h": 1},
+    {"venue": "lighter", "bp_per_8h": 0.48, "apr_pct": 5.26, "oi_usd": 120500000, "volume_24h_usd": 1194530000, "period_h": 8},
+    {"venue": "paradex", "bp_per_8h": 0.376, "apr_pct": 4.12, "oi_usd": 7410000, "volume_24h_usd": 1290000, "period_h": 8},
+    {"venue": "dydx", "bp_per_8h": 0.417, "apr_pct": 4.57, "oi_usd": 11680000, "volume_24h_usd": 1670000, "period_h": 1},
+    {"venue": "extended", "bp_per_8h": 1.04, "apr_pct": 11.39, "oi_usd": 15440000, "volume_24h_usd": 30450000, "period_h": 1},
+    {"venue": "aster", "bp_per_8h": 0.9, "apr_pct": 9.86, "oi_usd": null, "volume_24h_usd": 450450000, "period_h": 8}
+  ],
+  "spreads": [
+    {"coin": "BTC", "long_venue": "paradex", "short_venue": "extended", "spread_bp_per_8h": 0.664, "spread_apr_pct": 7.27, "min_leg_oi_usd": 7410000}
+  ]
+}

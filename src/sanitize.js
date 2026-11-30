@@ -302,8 +302,26 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
   };
 }
 
-export function normalizeFundingForecast(raw, { coin }) {
+export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", includeSpreads = false } = {}) {
   const clean = raw && typeof raw === "object" ? raw : {};
+  const reqVenue = String(venue || "hyperliquid").toLowerCase();
+  if (reqVenue !== "hyperliquid" || includeSpreads || clean.live_spreads || clean.forecast_spreads_8h) {
+    return {
+      product: "cohorra_funding_forecast",
+      coin: clean.coin ?? coin,
+      requested_venue: reqVenue,
+      available: Array.isArray(clean.venues) ? clean.venues.length > 0 : Boolean(clean.available ?? true),
+      unit: clean.unit ?? "bp_per_8h",
+      as_of: typeof clean.issued_at === "string" ? clean.issued_at : clean.as_of ?? null,
+      age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
+      stale: Boolean(clean.stale),
+      ...(Array.isArray(clean.venues) ? { venues: clean.venues } : {}),
+      ...(clean.live_spreads ? { live_spreads: clean.live_spreads } : {}),
+      ...(clean.forecast_spreads_8h ? { forecast_spreads_8h: clean.forecast_spreads_8h } : {}),
+      ...(clean.carry_persistence_24h ? { carry_persistence_24h: clean.carry_persistence_24h } : {}),
+      ...(clean.skill ? { skill: clean.skill } : {}),
+    };
+  }
   const venues = Array.isArray(clean.venues) ? clean.venues : [];
   const hl = venues.find((v) => String(v?.venue ?? "").toLowerCase() === "hyperliquid") ?? null;
 

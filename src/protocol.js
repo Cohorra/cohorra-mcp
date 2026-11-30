@@ -6,25 +6,26 @@ import { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 
 export const SERVER_INFO = {
   name: "cohorra-mcp",
-  version: "0.2.4",
+  version: "0.2.5",
 };
 
 export const PROTOCOL_VERSION = "2024-11-05";
 
 export const SERVER_INSTRUCTIONS =
-  "Cohorra Data API serves Hyperliquid node chain-state aggregates and calibrated market-microstructure models (>=5 wallet privacy floor, zero wallet addresses). " +
+  "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, derived CEX consensus (zero Coinbase/Deribit), and calibrated market-microstructure models (>=5 wallet privacy floor, zero wallet addresses). " +
   "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify model health before trusting outputs. " +
-  "(2) All 9 tools are read-only and idempotent — call independent tools in parallel: " +
+  "(2) All 11 tools are read-only and idempotent — call independent tools in parallel: " +
   "liquidation/squeeze risk -> cohorra_hl_levels + cohorra_hl_cascade; " +
   "execution sizing -> cohorra_hl_order_cost + cohorra_hl_book_walls; " +
-  "funding carry -> cohorra_funding_forecast + cohorra_hl_positioning; " +
+  "funding carry & arb -> cohorra_dex_funding(view='spreads') + cohorra_funding_forecast(venue='all') + cohorra_cex_context; " +
   "price targets -> cohorra_range(target_price=...). " +
   "(3) Pass hours=1 (default) on levels/positioning for latest snapshots to save ~80% context tokens; request hours>1 only for multi-hour trends. " +
-  "(4) EXACT COVERAGE (avoid 404s): levels/positioning=357 perps (incl. HIP-3); cascade=14 (BTC,ETH,SOL,HYPE,XRP,DOGE,ZEC,LINK,AAVE,XMR,NEAR,LIT,ARB,CASHCAT); " +
-  "funding_forecast=13 (AAVE,ARB,BTC,DOGE,ETH,HYPE,LINK,LIT,NEAR,SOL,XMR,XRP,ZEC); book_walls & order_cost=10 liquid crypto perps (AAVE,AVAX,BTC,DOGE,ETH,HYPE,LINK,SOL,SUI,XRP; no HIP-3); " +
-  "range=33 markets (9 crypto + 24 HIP-3); wallet_groups=~290+ (experimental, descriptive only, no direction signal). " +
-  "(5) DELAY & LIMITS: Free/keyless returns live scorecard plus 24h-delayed data across levels/positioning and 24h-delayed BTC & ETH previews on the 6 model tools; " +
-  "Builder ($79/mo, 120 req/min) and Scale ($199/mo, 600 req/min) return live <60s data. Always cite as_of and delay_hours. " +
+  "(4) EXACT COVERAGE (avoid 404s): levels/positioning=357 HL perps; dex_funding=960+ coins across 6 DEXs (Hyperliquid,Lighter,Paradex,dYdX,Extended,Aster); " +
+  "cex_context=14 liquid crypto coins (HL+Binance+Bybit+OKX); cascade=14; funding_forecast=13 (HL+Binance+OKX); book_walls & order_cost=10 liquid crypto perps (no HIP-3); " +
+  "range=33 markets (9 crypto + 24 HIP-3); wallet_groups=~290+ (experimental, descriptive only). " +
+  "(5) TIERS & DELAY: Free/keyless returns live scorecard plus 24h-delayed data & BTC/ETH previews; " +
+  "Builder ($79/mo, 120 req/min) unlocks live HL tools + live 6-DEX funding/OI; " +
+  "Scale ($199/mo, 600 req/min) adds live multi-venue funding forecasts/spreads + live CEX consensus + 96h window + Series v1. Always cite as_of and delay_hours. " +
   "Identical recent calls are cached locally in-process (30-120s).";
 
 export async function handleJsonRpc(msg, client) {

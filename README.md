@@ -20,19 +20,21 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 - **Endpoint:** `POST https://edge.cohorra.com/v1/data/mcp`
 - **Auth (optional for keyless 24h-delayed Free + live scorecard):** `Authorization: Bearer ck_live_...` for live Builder and Scale endpoints.
 
-## Tools (9)
+## Tools (11)
 
-| Tool | Coverage | Free / Keyless | Builder / Scale | Description |
-|---|---|---|---|---|
-| `cohorra_scorecard` | All 6 model feeds | Live | Live | Rolling verification scorecard & automatic circuit-breaker status |
-| `cohorra_hl_levels` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`) | Whole-chain Hyperliquid liquidation levels by distance band (`>=5` wallet floor) |
-| `cohorra_hl_positioning` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`) | Aggregated Hyperliquid market-wide positioning and leverage distribution |
-| `cohorra_hl_cascade` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Calibrated 30m forced-liquidation estimates for +/-1% and +/-2% moves + live forward scorecard |
-| `cohorra_funding_forecast` | 13 HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Probabilistic Hyperliquid funding settlement forecast (`3h`, `8h` hourly) with sign-flip odds |
-| `cohorra_range` | 33 markets (crypto + HIP-3) | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Calibrated forecast fan (`5m`/`15m`/`1h`/`4h`), target-price odds, and live empirical coverage |
-| `cohorra_hl_book_walls` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Standing Hyperliquid order-book walls with hold probability, anonymized track record, and rolling calibration |
-| `cohorra_hl_order_cost` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Precomputed market-order cost ladders (`$50K–$5M`, buy/sell, HIP-3 excluded) with 30s replenishment |
-| `cohorra_hl_wallet_groups` | ~290+ HL perps (`experimental`) | 24h delayed preview | Live (`<60s`) | Anonymized co-trading cohorts (`>=5` wallets, zero addresses); descriptive only, no direction signal |
+| Tool | Coverage | Free / Keyless | Builder (`$79`) | Scale (`$199`) | Description |
+|---|---|---|---|---|---|
+| `cohorra_scorecard` | All model feeds | Live | Live | Live | Rolling verification scorecard & automatic circuit-breaker status |
+| `cohorra_hl_levels` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`, 24h) | Live (`<60s`, 96h) | Whole-chain HL liquidation levels (`>=5` wallet floor) |
+| `cohorra_hl_positioning` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`, 24h) | Live (`<60s`, 96h) | Aggregated HL market-wide positioning & crowding |
+| `cohorra_dex_funding` | 960+ coins across 6 perp DEXs | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) + arb spreads | Live (`<60s`) + arb spreads | Normalized 8h funding & single-sided OI across Hyperliquid, Lighter, Paradex, dYdX, Extended & Aster |
+| `cohorra_hl_cascade` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 30m forced-liquidation estimates (`+/-1%`, `+/-2%`) + forward scorecard |
+| `cohorra_funding_forecast` | 13 perps (HL + Binance + OKX) | 24h delayed (`BTC`/`ETH`) | Live HL (`3h`, `8h`) | Live HL + Binance + OKX + 8h/24h arb spreads | Probabilistic funding forecast & sign-flip odds |
+| `cohorra_cex_context` | 14 liquid crypto coins (HL + Binance + Bybit + OKX) | 24h delayed (`BTC`/`ETH`) | — (`Scale`) | Live (`<60s`) | Derived OI-weighted funding, HL-vs-CEX spread, OI share %, spot-perp basis & aggregate liq pressure |
+| `cohorra_range` | 33 markets (crypto + HIP-3) | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated forecast fan (`5m`/`15m`/`1h`/`4h`), target-price odds & empirical coverage |
+| `cohorra_hl_book_walls` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Standing HL order-book walls with calibrated hold probability & anonymized track record |
+| `cohorra_hl_order_cost` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Precomputed market-order cost ladders (`$50K–$5M`, buy/sell, HIP-3 excluded) + 30s replenishment |
+| `cohorra_hl_wallet_groups` | ~290+ HL perps (`experimental`) | 24h delayed preview | Live (`<60s`) | Live (`<60s`) | Anonymized co-trading cohorts (`>=5` wallets, zero addresses); descriptive only |
 
 ## Configuration
 

@@ -157,6 +157,14 @@ test("all 9 tools execute cleanly in fixtures mode", async () => {
   const groups = await callTool(client, "cohorra_hl_wallet_groups", { coin: "BTC" });
   assert.equal(groups.structuredContent.status, "experimental");
   assert.equal(groups.structuredContent.min_wallet_count, 5);
+
+  const dex = await callTool(client, "cohorra_dex_funding", { coin: "BTC" });
+  assert.equal(dex.structuredContent.product, "cohorra_dex_funding");
+  assert.equal(dex.structuredContent.venues.length, 6);
+
+  const cex = await callTool(client, "cohorra_cex_context", { coin: "BTC" });
+  assert.equal(cex.structuredContent.product, "cohorra_cex_context");
+  assert.equal(cex.structuredContent.open_interest.hl_share_pct, 15.15);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -297,6 +305,8 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 9 to
     { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "cohorra_hl_book_walls", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "cohorra_hl_order_cost", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "cohorra_hl_wallet_groups", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "cohorra_dex_funding", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "cohorra_cex_context", arguments: { coin: "BTC" } } },
   ];
 
   const stdoutPromise = new Promise((resolve, reject) => {
@@ -326,11 +336,11 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 9 to
     .split("\n")
     .map((l) => JSON.parse(l));
 
-  assert.equal(responses.length, 11);
+  assert.equal(responses.length, 13);
   assert.equal(responses[0].result.serverInfo.name, "cohorra-mcp");
   assert.equal(responses[0].result.instructions, SERVER_INSTRUCTIONS);
   assert.equal(responses[1].result.tools.length, TOOL_SPECS.length);
-  assert.equal(TOOL_SPECS.length, 9);
+  assert.equal(TOOL_SPECS.length, 11);
   for (let i = 2; i < responses.length; i++) {
     assert.equal(responses[i].error, undefined);
     assert.equal(responses[i].result.isError, undefined);
@@ -360,7 +370,7 @@ test("all 9 tools expose readOnly/idempotent annotations, lean hours=1 defaults,
   assert.deepEqual(init.result.capabilities.prompts, { listChanged: false });
 
   const list = await handleJsonRpc({ jsonrpc: "2.0", id: 2, method: "prompts/list" }, client);
-  assert.equal(list.result.prompts.length, 3);
+  assert.equal(list.result.prompts.length, 4);
   assert.deepEqual(
     list.result.prompts.map((p) => p.name),
     PROMPT_SPECS.map((p) => p.name),

@@ -111,7 +111,7 @@ export class CohorraClient {
         method: "GET",
         headers: {
           accept: "application/json",
-          "user-agent": "cohorra-mcp/0.2.4",
+          "user-agent": "cohorra-mcp/0.2.5",
           ...headers,
         },
         signal: controller.signal,
@@ -213,11 +213,13 @@ export class CohorraClient {
     return this._getJson(`${this.apiUrl}/v1/data/range?${qs}`, this._apiHeaders(), 60_000);
   }
 
-  async fetchFundingForecast(coin) {
+  async fetchFundingForecast(coin, { venue = "hyperliquid", includeSpreads = false } = {}) {
     if (this.mode === "fixtures") {
       return this._readFixture(`funding_forecast_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin });
+    if (venue && venue !== "hyperliquid") qs.set("venue", venue);
+    if (includeSpreads) qs.set("include_spreads", "true");
     return this._getJson(`${this.apiUrl}/v1/data/hl/funding-forecast?${qs}`, this._apiHeaders(), 60_000);
   }
 
@@ -252,5 +254,27 @@ export class CohorraClient {
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/hl/wallet-groups${qs}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchDexFunding({ coin = "", venue = "", view = "", minOiUsd = null, limit = null } = {}) {
+    if (this.mode === "fixtures") {
+      return this._readFixture("dex_funding_btc.json");
+    }
+    const qs = new URLSearchParams();
+    if (coin) qs.set("coin", coin);
+    if (venue) qs.set("venue", venue);
+    if (view) qs.set("view", view);
+    if (minOiUsd !== null && minOiUsd !== undefined) qs.set("min_oi_usd", String(minOiUsd));
+    if (limit !== null && limit !== undefined) qs.set("limit", String(limit));
+    const suffix = qs.toString() ? `?${qs}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/dex/funding${suffix}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchCexContext(coin = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture("cex_context_btc.json");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/cex/context${qs}`, this._apiHeaders(), 60_000);
   }
 }

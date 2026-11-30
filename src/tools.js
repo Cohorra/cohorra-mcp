@@ -103,7 +103,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_funding_forecast",
     description:
-      "Probabilistic forecast for Hyperliquid hourly funding settlements (k=3h and k=8h): q25/q50/q75 in bp/8h and APR %, sign-flip probability (p_flip), and skill. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) on Builder/Scale; pass venue=binance|okx|all or include_spreads=true for 8h/24h HL-vs-CEX forward arb spreads (Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -111,7 +111,18 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Covered Hyperliquid perp (13 coins: AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC).",
+          description: "Covered perpetual base symbol (13 coins: AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC).",
+        },
+        venue: {
+          type: "string",
+          enum: ["hyperliquid", "binance", "okx", "all"],
+          default: "hyperliquid",
+          description: "Venue scope: hyperliquid (default, Builder/Scale) or binance/okx/all (Scale live; Free 24h BTC/ETH preview).",
+        },
+        include_spreads: {
+          type: "boolean",
+          default: false,
+          description: "Include live & 8h forward HL-vs-CEX funding arb spreads (auto-enabled when venue=all; Scale live).",
         },
       },
       required: ["coin"],
@@ -196,6 +207,61 @@ export const TOOL_SPECS = [
       },
     },
   },
+  {
+    name: "cohorra_dex_funding",
+    description:
+      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 960+ coins). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional canonical base symbol (e.g. BTC, ETH, SOL, HYPE, PEPE).",
+        },
+        venue: {
+          type: "string",
+          enum: ["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster"],
+          description: "Optional DEX venue filter.",
+        },
+        view: {
+          type: "string",
+          enum: ["matrix", "spreads"],
+          description: "matrix (per-coin rates across DEXs) or spreads (top cross-DEX funding arb opportunities).",
+        },
+        min_oi_usd: {
+          type: "number",
+          minimum: 0,
+          default: 1000000,
+          description: "Minimum single-sided leg OI in USD for spreads view (default 1000000).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          default: 25,
+          description: "Maximum rows/spreads to return (1 to 100, default 25).",
+        },
+      },
+    },
+  },
+  {
+    name: "cohorra_cex_context",
+    description:
+      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins; zero Coinbase/Deribit, zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation bias, and blended crowd skew. 24h-delayed BTC/ETH preview on Free; live on Scale ($199/mo).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional coin filter from 14 covered coins (omit for all 14).",
+        },
+      },
+    },
+  },
 ];
 
 export const PROMPT_SPECS = [
@@ -219,6 +285,13 @@ export const PROMPT_SPECS = [
     description: "Assess 3h and 8h Hyperliquid funding settlement distribution, sign-flip probability, crowding, and downside/upside cascade risk.",
     arguments: [
       { name: "coin", description: "Covered Hyperliquid perp (AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC)", required: true },
+    ],
+  },
+  {
+    name: "cross_venue_arb_scan",
+    description: "Scan live cross-DEX funding arbitrage spreads (6 permissionless DEXs) paired with HL-vs-CEX forward funding spreads and cross-venue OI/basis consensus.",
+    arguments: [
+      { name: "coin", description: "Optional focus coin for forward spreads & CEX consensus (default BTC)", required: false },
     ],
   },
 ];
@@ -281,6 +354,25 @@ export function renderPrompt(name, args = {}) {
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_funding_forecast(coin="${coin}"), cohorra_hl_positioning(coin="${coin}", hours=1), and cohorra_hl_cascade(coin="${coin}"). ` +
               `3) Report current hourly settlement (bp/8h and APR %), k=3h and k=8h q25/q50/q75 and p_flip, long/short crowding, and whether +/-2% forced liquidations threaten the carry trade. Always cite as_of and delay_hours.`,
+          },
+        },
+      ],
+    };
+  }
+  if (name === "cross_venue_arb_scan") {
+    const coin = args.coin ? normalizeCoin(args.coin) : "BTC";
+    return {
+      description: `Cross-venue funding arb & consensus scan (${coin})`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Run a cross-venue funding arbitrage and consensus scan focused on ${coin}. ` +
+              `1) Call cohorra_scorecard first (skip if already checked). ` +
+              `2) Call in parallel: cohorra_dex_funding(view="spreads", min_oi_usd=1000000, limit=15), cohorra_funding_forecast(coin="${coin}", venue="all", include_spreads=true), and cohorra_cex_context(coin="${coin}"). ` +
+              `3) Highlight the top liquid cross-DEX spreads (min leg OI >= $1M), compare HL vs Binance/OKX 8h forward funding spread compression & flip odds, and summarize OI share & spot-perp basis. Always cite as_of and delay_hours.`,
           },
         },
       ],
@@ -359,6 +451,11 @@ function summarize(toolName, data) {
     }
     case "cohorra_funding_forecast": {
       if (!data.available) return `${data.coin}: ${data.reason}`;
+      if (Array.isArray(data.venues) && !Array.isArray(data.horizons)) {
+        const vnames = data.venues.map((v) => v.venue).join(", ");
+        const nSpreads = data.forecast_spreads_8h ? Object.keys(data.forecast_spreads_8h).length : 0;
+        return `Multi-venue funding forecast for ${data.coin} (venues: ${vnames || "—"}, 8h spreads: ${nSpreads}, as of ${data.as_of ?? "unknown"})`;
+      }
       const lines = [
         `Hyperliquid funding forecast for ${data.coin} (last ${data.last_rate_bp_8h} bp/8h = ${data.last_rate_apr_pct}% APR, as of ${data.as_of ?? "unknown"})`,
       ];
@@ -391,6 +488,16 @@ function summarize(toolName, data) {
     case "cohorra_hl_wallet_groups": {
       const n = Array.isArray(data.groups) ? data.groups.length : 0;
       return `Hyperliquid wallet groups [experimental, >=5 wallets, zero addresses]: ${n} group(s)`;
+    }
+    case "cohorra_dex_funding": {
+      const nSpreads = Array.isArray(data.spreads) ? data.spreads.length : 0;
+      const nVenues = Array.isArray(data.venues) ? data.venues.length : Object.keys(data.venues ?? {}).length;
+      return `6-DEX funding & OI (${data.coin ?? data.view ?? "all"}): ${nVenues} venue(s), ${nSpreads} spread(s)`;
+    }
+    case "cohorra_cex_context": {
+      const oi = fmtUsd(data.open_interest?.total_usd);
+      const hlShare = data.open_interest?.hl_share_pct != null ? `${data.open_interest.hl_share_pct}%` : "—";
+      return `Cross-venue consensus (${data.coin ?? "all"}): total OI ${oi} (HL share ${hlShare}), OI-weighted funding ${data.funding?.oi_weighted_bp_per_8h ?? "—"} bp/8h`;
     }
     default:
       return JSON.stringify(data);
@@ -438,8 +545,13 @@ export async function callTool(client, name, args = {}) {
     }
     case "cohorra_funding_forecast": {
       const coin = normalizeCoin(args.coin);
-      raw = await client.fetchFundingForecast(coin);
-      data = normalizeFundingForecast(raw, { coin });
+      const venue = args.venue ? String(args.venue).trim().toLowerCase() : "hyperliquid";
+      if (!["hyperliquid", "binance", "okx", "all"].includes(venue)) {
+        throw new Error("venue must be one of hyperliquid, binance, okx, all");
+      }
+      const includeSpreads = Boolean(args.include_spreads) || venue === "all";
+      raw = await client.fetchFundingForecast(coin, { venue, includeSpreads });
+      data = normalizeFundingForecast(raw, { coin, venue, includeSpreads });
       break;
     }
     case "cohorra_hl_positioning": {
@@ -468,6 +580,34 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_hl_wallet_groups": {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
       raw = await client.fetchWalletGroups(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_dex_funding": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "";
+      const venue = args.venue ? String(args.venue).trim().toLowerCase() : "";
+      if (venue && !["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster"].includes(venue)) {
+        throw new Error("venue must be one of hyperliquid, lighter, paradex, dydx, extended, aster");
+      }
+      const view = args.view ? String(args.view).trim().toLowerCase() : "";
+      if (view && view !== "matrix" && view !== "spreads") {
+        throw new Error("view must be matrix or spreads");
+      }
+      const minOiUsd = args.min_oi_usd !== undefined && args.min_oi_usd !== null ? Number(args.min_oi_usd) : null;
+      if (minOiUsd !== null && (!Number.isFinite(minOiUsd) || minOiUsd < 0)) {
+        throw new Error("min_oi_usd must be a non-negative finite number");
+      }
+      const limit = args.limit !== undefined && args.limit !== null ? Number(args.limit) : null;
+      if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100)) {
+        throw new Error("limit must be an integer between 1 and 100");
+      }
+      raw = await client.fetchDexFunding({ coin, venue, view, minOiUsd, limit });
+      data = raw;
+      break;
+    }
+    case "cohorra_cex_context": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "";
+      raw = await client.fetchCexContext(coin);
       data = raw;
       break;
     }
