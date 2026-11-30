@@ -9,4 +9,4 @@ COPY fixtures ./fixtures
 
 USER node
 
-ENTRYPOINT ["node", "/app/bin/cohorra-mcp.js"]
+CMD ["node", "/app/bin/cohorra-mcp.js"]

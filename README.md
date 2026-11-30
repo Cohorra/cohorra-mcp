@@ -1,5 +1,7 @@
 # `@cohorra/mcp`
 
+[![@cohorra/mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Cohorra/cohorra-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Cohorra/cohorra-mcp)
+
 Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installer for the Cohorra public Hyperliquid Data API (`/v1/data/*`).
 
 ## 1-Command Setup (Keyless or API Key)
