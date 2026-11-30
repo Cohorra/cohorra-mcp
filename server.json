@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "io.github.Cohorra/cohorra-mcp",
+  "description": "9 Hyperliquid chain-state & microstructure MCP tools: whole-chain liquidation levels (357 perps, 130K+ wallets), calibrated 30m cascades, resting book-wall hold odds, execution cost, Range forecasts, and funding flip odds.",
+  "version": "0.2.3",
+  "websiteUrl": "https://cohorra.com/data/docs",
+  "repository": {
+    "url": "https://github.com/Cohorra/cohorra-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@cohorra/mcp",
+      "version": "0.2.3",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "COHORRA_API_KEY",
+          "description": "Optional API key from https://suite.cohorra.com/data/keys (omit for keyless 24h-delayed Free tier + live scorecard; Builder/Scale for live <60s)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://edge.cohorra.com/v1/data/mcp"
+    }
+  ]
+}
