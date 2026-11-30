@@ -5,12 +5,12 @@ Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installe
 ## 1-Command Setup (Keyless or API Key)
 
 ```bash
-npx -y @cohorra/mcp init
+npx -y @cohorra/mcp@latest init
 ```
 
 - Press **Enter** for keyless Free access — includes **24h-delayed whole-chain levels & positioning** (all 357 perps), a **24h-delayed `BTC` & `ETH` preview** across all 6 forecast/microstructure models, and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://cohorra.com/data for live real-time (`<60s`) Builder (`$79/mo`, commercial license) and Scale (`$199/mo`) coverage.
 - Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
-- Auto-detects and configures **Claude Desktop**, **Claude Code**, **Cursor**, **`omp`**, and **Codex** (backing up every modified file first and setting `0600` permissions on Unix).
+- Auto-detects and configures **Claude Desktop** (`npx -y @cohorra/mcp@latest` so restarts auto-update to new releases), **Claude Code**, **Cursor**, **`omp`**, and **Codex** (direct hosted HTTP MCP for instant updates), backing up every modified file first and setting `0600` permissions on Unix.
 - Runs a live connection check right after writing config.
 
 Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor|codex|omp>`, `--url <https://edge.cohorra.com>`, `--dry-run`, `--non-interactive`.
@@ -42,6 +42,7 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 |---|---|---|
 | `COHORRA_API_URL` | `https://edge.cohorra.com` | Base URL for `/v1/data/*` |
 | `COHORRA_API_KEY` | *(empty — keyless 24h-delayed Free)* | API key from https://cohorra.com/data for live endpoints |
+| `COHORRA_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable the non-blocking startup check for newer `@cohorra/mcp` releases |
 
 ## Offline Fixtures Mode
 

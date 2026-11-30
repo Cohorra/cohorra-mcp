@@ -3,10 +3,11 @@
 import { createInterface } from "node:readline";
 import { CohorraApiError } from "./client.js";
 import { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
+import { PACKAGE_VERSION } from "./update.js";
 
 export const SERVER_INFO = {
   name: "cohorra-mcp",
-  version: "0.2.5",
+  version: PACKAGE_VERSION,
 };
 
 export const PROTOCOL_VERSION = "2024-11-05";
@@ -159,7 +160,19 @@ export async function handleJsonRpc(msg, client) {
 }
 
 export function serveStdio(client, { input = process.stdin, output = process.stdout } = {}) {
+  client?.startBackgroundUpdateCheck?.();
   const rl = createInterface({ input, crlfDelay: Infinity });
+  let pendingLines = 0;
+  let closed = false;
+  const maybeAbortUpdateCheck = () => {
+    if (closed && pendingLines === 0) {
+      client?.abortBackgroundUpdateCheck?.();
+    }
+  };
+  rl.on("close", () => {
+    closed = true;
+    maybeAbortUpdateCheck();
+  });
   rl.on("line", async (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
@@ -172,9 +185,15 @@ export function serveStdio(client, { input = process.stdin, output = process.std
       );
       return;
     }
-    const response = await handleJsonRpc(parsed, client);
-    if (response !== null) {
-      output.write(`${JSON.stringify(response)}\n`);
+    pendingLines += 1;
+    try {
+      const response = await handleJsonRpc(parsed, client);
+      if (response !== null) {
+        output.write(`${JSON.stringify(response)}\n`);
+      }
+    } finally {
+      pendingLines -= 1;
+      maybeAbortUpdateCheck();
     }
   });
   return rl;

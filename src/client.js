@@ -4,6 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { PACKAGE_VERSION, UpdateNotifier } from "./update.js";
 
 export class CohorraApiError extends Error {
   constructor(message, { status = null, code = "api_error", retryAfterS = null } = {}) {
@@ -54,6 +55,13 @@ export class CohorraClient {
     cacheEnabled = true,
     maxCacheEntries = 200,
     nowImpl = () => Date.now(),
+    currentVersion = PACKAGE_VERSION,
+    checkUpdates = true,
+    updateFetchImpl = undefined,
+    updateCheckTimeoutMs = 2500,
+    npmLatestUrl = undefined,
+    stderr = process.stderr,
+    env = process.env,
   } = {}) {
     this.mode = mode;
     this.apiUrl = mode === "fixtures" ? String(apiUrl ?? "").replace(/\/+$/, "") : validateApiUrl(apiUrl);
@@ -64,8 +72,33 @@ export class CohorraClient {
     this.cacheEnabled = cacheEnabled;
     this.maxCacheEntries = maxCacheEntries;
     this.now = nowImpl;
+    this.currentVersion = currentVersion;
+    this.checkUpdates = checkUpdates;
     this._cache = new Map();
     this._inflight = new Map();
+    this.updateNotifier = new UpdateNotifier({
+      currentVersion,
+      fetchImpl: updateFetchImpl ?? fetchImpl,
+      timeoutMs: updateCheckTimeoutMs,
+      ...(npmLatestUrl ? { npmLatestUrl } : {}),
+      stderr,
+      env,
+    });
+  }
+
+  startBackgroundUpdateCheck() {
+    if (this.mode !== "api" || !this.checkUpdates) {
+      return Promise.resolve(null);
+    }
+    return this.updateNotifier.checkNpmInBackground();
+  }
+
+  abortBackgroundUpdateCheck() {
+    this.updateNotifier.abort();
+  }
+
+  consumeUpdateNotice() {
+    return this.updateNotifier.consumeToolFooter();
   }
 
   async _getJson(url, headers = {}, ttlMs = 0) {
@@ -116,7 +149,7 @@ export class CohorraClient {
         method: "GET",
         headers: {
           accept: "application/json",
-          "user-agent": "cohorra-mcp/0.2.5",
+          "user-agent": `cohorra-mcp/${this.currentVersion}`,
           ...headers,
         },
         signal: controller.signal,
@@ -126,6 +159,11 @@ export class CohorraClient {
       throw new CohorraApiError(`Network error reaching Cohorra API: ${msg}`, { code: "network_error" });
     } finally {
       clearTimeout(timer);
+    }
+
+    const latestHeader = res.headers?.get?.("x-cohorra-mcp-latest");
+    if (latestHeader) {
+      this.updateNotifier.recordLatest(latestHeader);
     }
 
     let body = null;

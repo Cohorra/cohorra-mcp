@@ -707,8 +707,12 @@ export async function callTool(client, name, args = {}) {
     ? `[DELAYED ${data.delay_hours ?? 24}h on ${data.tier ?? "free"} tier — historical snapshot; check as_of before comparing]\n`
     : "";
   const summary = `${delayBanner}${summarize(name, data)}`;
+  const updateFooter = client?.consumeUpdateNotice?.() ?? "";
+  const text = updateFooter
+    ? `${summary}\n\n${JSON.stringify(data)}\n\n${updateFooter}`
+    : `${summary}\n\n${JSON.stringify(data)}`;
   return {
-    content: [{ type: "text", text: `${summary}\n\n${JSON.stringify(data)}` }],
+    content: [{ type: "text", text }],
     structuredContent: data,
   };
 }

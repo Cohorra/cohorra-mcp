@@ -74,7 +74,7 @@ test("init configures all 5 clients, creates backups, enforces 0600 perms, and i
     assert.deepEqual(desktop.mcpServers.existing, { command: "echo" });
     assert.deepEqual(desktop.mcpServers.cohorra, {
       command: "npx",
-      args: ["-y", "@cohorra/mcp"],
+      args: ["-y", "@cohorra/mcp@latest"],
       env: { COHORRA_API_KEY: VALID_KEY },
     });
     assert.equal(statSync(desktopPath).mode & 0o777, 0o600);
@@ -160,7 +160,7 @@ test("init supports keyless mode, dry-run, macOS/Windows paths, and interactive 
     assert.equal(verifiedUrl, "https://edge.cohorra.com/v1/data/scorecard");
     const macFile = path.join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
     const parsed = JSON.parse(readFileSync(macFile, "utf8"));
-    assert.deepEqual(parsed.mcpServers.cohorra, { command: "npx", args: ["-y", "@cohorra/mcp"] });
+    assert.deepEqual(parsed.mcpServers.cohorra, { command: "npx", args: ["-y", "@cohorra/mcp@latest"] });
     assert.match(out.text(), /keyless 24h-delayed Free tier/);
 
     // Codex keyless update strips any old Authorization block cleanly.
@@ -274,6 +274,36 @@ test("mergeCodexToml replaces tables with inline comments or spacing without tou
   const nextSpaced = mergeCodexToml(spaced, { url: "https://edge.cohorra.com", key: "" });
   assert.ok(!nextSpaced.includes("old2.example"));
   assert.equal(nextSpaced.split("\n").filter((l) => l.includes("mcp_servers.cohorra")).length, 1);
+
+  // Quote-aware dotted header parsing: sibling tables whose quoted name starts with "cohorra." MUST survive untouched.
+  const quotedSiblings = [
+    '[mcp_servers."cohorra.staging"]',
+    'url = "https://staging.example/mcp"',
+    "",
+    '[mcp_servers."cohorra.staging".http_headers]',
+    'Authorization = "Bearer staging_token"',
+    "",
+    "[mcp_servers.'cohorra.dev']",
+    'url = "https://dev.example/mcp"',
+    "",
+    '[mcp_servers."cohorra.prod]x"]',
+    'url = "https://bracket.example/mcp"',
+    "",
+    "[mcp_servers.'cohorra']",
+    'url = "https://replace-me.example/mcp"',
+    "",
+  ].join("\n");
+  const nextQuoted = mergeCodexToml(quotedSiblings, { url: "https://edge.cohorra.com", key: "" });
+  assert.match(nextQuoted, /\[mcp_servers\."cohorra\.staging"\]/);
+  assert.match(nextQuoted, /https:\/\/staging\.example\/mcp/);
+  assert.match(nextQuoted, /\[mcp_servers\."cohorra\.staging"\.http_headers\]/);
+  assert.match(nextQuoted, /Bearer staging_token/);
+  assert.match(nextQuoted, /\[mcp_servers\.'cohorra\.dev'\]/);
+  assert.match(nextQuoted, /https:\/\/dev\.example\/mcp/);
+  assert.match(nextQuoted, /\[mcp_servers\."cohorra\.prod\]x"\]/);
+  assert.match(nextQuoted, /https:\/\/bracket\.example\/mcp/);
+  assert.ok(!nextQuoted.includes("replace-me.example"));
+  assert.equal(nextQuoted.split("\n").filter((l) => /^\[mcp_servers\.cohorra\]$/.test(l.trim())).length, 1);
 });
 
 test("applyConfigUpdate writes backup directly with 0600 mode even when original file was 0644", () => {

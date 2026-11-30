@@ -1,4 +1,4 @@
-// One-command setup wizard (`npx -y @cohorra/mcp init`) for Claude Desktop, Claude Code,
+// One-command setup wizard (`npx -y @cohorra/mcp@latest init`) for Claude Desktop, Claude Code,
 // Cursor, omp, and Codex. Zero external dependencies (Node stdlib only).
 
 import { randomBytes } from "node:crypto";
@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync,
 import os from "node:os";
 import path from "node:path";
 import { validateApiUrl } from "./client.js";
+import { PACKAGE_VERSION } from "./update.js";
 
 export const DEFAULT_API_URL = "https://edge.cohorra.com";
 export const VALID_CLIENTS = ["all", "claude-desktop", "claude-code", "cursor", "codex", "omp"];
@@ -109,7 +110,7 @@ function buildJsonEntry(format, { url, key }) {
     const envObj = {};
     if (url !== DEFAULT_API_URL) envObj.COHORRA_API_URL = url;
     if (key) envObj.COHORRA_API_KEY = key;
-    const entry = { command: "npx", args: ["-y", "@cohorra/mcp"] };
+    const entry = { command: "npx", args: ["-y", "@cohorra/mcp@latest"] };
     if (Object.keys(envObj).length > 0) entry.env = envObj;
     return entry;
   }
@@ -155,6 +156,72 @@ export function tomlEscape(str) {
     .replace(/[\x00-\x1f\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
+function parseTomlTablePath(trimmed) {
+  if (!trimmed.startsWith("[")) return null;
+  const isArrayTable = trimmed.startsWith("[[");
+  let i = isArrayTable ? 2 : 1;
+  const len = trimmed.length;
+  const segments = [];
+
+  const skipWs = () => {
+    while (i < len && (trimmed[i] === " " || trimmed[i] === "\t")) i++;
+  };
+
+  skipWs();
+  while (i < len) {
+    let seg;
+    const ch = trimmed[i];
+    if (ch === '"') {
+      i++;
+      let out = "";
+      let closed = false;
+      while (i < len) {
+        if (trimmed[i] === "\\" && i + 1 < len) {
+          out += trimmed[i + 1];
+          i += 2;
+        } else if (trimmed[i] === '"') {
+          i++;
+          closed = true;
+          break;
+        } else {
+          out += trimmed[i++];
+        }
+      }
+      if (!closed) return null;
+      seg = out;
+    } else if (ch === "'") {
+      i++;
+      const start = i;
+      while (i < len && trimmed[i] !== "'") i++;
+      if (i >= len) return null;
+      seg = trimmed.slice(start, i);
+      i++;
+    } else {
+      const start = i;
+      while (i < len && /[A-Za-z0-9_-]/.test(trimmed[i])) i++;
+      if (i === start) return null;
+      seg = trimmed.slice(start, i);
+    }
+    segments.push(seg);
+    skipWs();
+    if (i < len && trimmed[i] === ".") {
+      i++;
+      skipWs();
+      if (i >= len) return null;
+      continue;
+    }
+    break;
+  }
+
+  if (segments.length === 0) return null;
+  const close = isArrayTable ? "]]" : "]";
+  if (!trimmed.startsWith(close, i)) return null;
+  i += close.length;
+  skipWs();
+  if (i < len && trimmed[i] !== "#") return null;
+  return segments;
+}
+
 export function mergeCodexToml(existingText, { url, key }) {
   const mcpUrl = `${url}/v1/data/mcp`;
   const lines = (existingText || "").replace(/\r\n/g, "\n").split("\n");
@@ -162,11 +229,8 @@ export function mergeCodexToml(existingText, { url, key }) {
   let skipping = false;
   for (const line of lines) {
     const trimmed = line.trim();
-    const tableMatch = /^\[{1,2}\s*([^,\]]+?)\s*\]{1,2}\s*(?:#.*)?$/.exec(trimmed);
-    if (tableMatch) {
-      const headerPath = tableMatch[1]
-        .split(".")
-        .map((seg) => seg.trim().replace(/^["']|["']$/g, ""));
+    const headerPath = parseTomlTablePath(trimmed);
+    if (headerPath) {
       skipping =
         headerPath.length >= 2 &&
         headerPath[0] === "mcp_servers" &&
@@ -291,7 +355,7 @@ export async function promptMaskedKey({ input = process.stdin, output = process.
 
 export async function verifyConnection({ url, key, fetchImpl = globalThis.fetch, timeoutMs = 4000 }) {
   const endpoint = key ? `${url}/v1/data/hl/levels?coin=BTC&hours=1` : `${url}/v1/data/scorecard`;
-  const headers = { accept: "application/json", "user-agent": "cohorra-mcp-init/0.2.5" };
+  const headers = { accept: "application/json", "user-agent": `cohorra-mcp-init/${PACKAGE_VERSION}` };
   if (key) headers.authorization = `Bearer ${key}`;
 
   const controller = new AbortController();
@@ -331,7 +395,7 @@ export async function verifyConnection({ url, key, fetchImpl = globalThis.fetch,
 export const INIT_HELP = `cohorra-mcp init — Configure Cohorra MCP for your local AI clients
 
 Usage:
-  npx -y @cohorra/mcp init [options]
+  npx -y @cohorra/mcp@latest init [options]
 
 Options:
   --key <key>            Cohorra API key (ck_live_...); omit for keyless 24h-delayed Free tier

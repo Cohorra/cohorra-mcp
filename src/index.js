@@ -2,6 +2,17 @@ export { CohorraClient, CohorraApiError, validateApiUrl } from "./client.js";
 export { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 export { handleJsonRpc, serveStdio, SERVER_INFO, SERVER_INSTRUCTIONS, PROTOCOL_VERSION } from "./protocol.js";
 export {
+  NPM_LATEST_URL,
+  PACKAGE_VERSION,
+  UpdateNotifier,
+  compareSemver,
+  formatStderrNotice,
+  formatUpdateFooter,
+  isNewerVersion,
+  isUpdateCheckDisabled,
+  parseSemver,
+} from "./update.js";
+export {
   DEFAULT_API_URL,
   VALID_CLIENTS,
   applyConfigUpdate,
