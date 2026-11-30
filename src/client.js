@@ -46,6 +46,9 @@ export class CohorraClient {
     fixturesDir = "",
     timeoutMs = 15000,
     fetchImpl = globalThis.fetch,
+    cacheEnabled = true,
+    maxCacheEntries = 200,
+    nowImpl = () => Date.now(),
   } = {}) {
     this.mode = mode;
     this.apiUrl = mode === "fixtures" ? String(apiUrl ?? "").replace(/\/+$/, "") : validateApiUrl(apiUrl);
@@ -53,9 +56,53 @@ export class CohorraClient {
     this.fixturesDir = fixturesDir;
     this.timeoutMs = timeoutMs;
     this.fetch = fetchImpl;
+    this.cacheEnabled = cacheEnabled;
+    this.maxCacheEntries = maxCacheEntries;
+    this.now = nowImpl;
+    this._cache = new Map();
+    this._inflight = new Map();
   }
 
-  async _getJson(url, headers = {}) {
+  async _getJson(url, headers = {}, ttlMs = 0) {
+    const useCache = this.cacheEnabled && ttlMs > 0;
+    const cacheKey = useCache ? `${url}|${headers.authorization ? "auth" : "anon"}` : "";
+
+    if (useCache) {
+      const hit = this._cache.get(cacheKey);
+      if (hit && hit.expiresAt > this.now()) {
+        return structuredClone(hit.value);
+      }
+      if (hit) this._cache.delete(cacheKey);
+
+      const pending = this._inflight.get(cacheKey);
+      if (pending) {
+        return structuredClone(await pending);
+      }
+    }
+
+    const fetchPromise = this._fetchJsonUncached(url, headers);
+    if (useCache) {
+      this._inflight.set(cacheKey, fetchPromise);
+    }
+
+    try {
+      const body = await fetchPromise;
+      if (useCache) {
+        if (this._cache.size >= this.maxCacheEntries) {
+          const oldest = this._cache.keys().next().value;
+          if (oldest !== undefined) this._cache.delete(oldest);
+        }
+        this._cache.set(cacheKey, { expiresAt: this.now() + ttlMs, value: structuredClone(body) });
+      }
+      return body;
+    } finally {
+      if (useCache) {
+        this._inflight.delete(cacheKey);
+      }
+    }
+  }
+
+  async _fetchJsonUncached(url, headers = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res;
@@ -64,7 +111,7 @@ export class CohorraClient {
         method: "GET",
         headers: {
           accept: "application/json",
-          "user-agent": "cohorra-mcp/0.2.1",
+          "user-agent": "cohorra-mcp/0.2.2",
           ...headers,
         },
         signal: controller.signal,
@@ -139,7 +186,7 @@ export class CohorraClient {
     if (this.mode === "fixtures") {
       return this._readFixture("scorecard.json");
     }
-    return this._getJson(`${this.apiUrl}/v1/data/scorecard`, this._apiHeaders({ allowKeyless: true }));
+    return this._getJson(`${this.apiUrl}/v1/data/scorecard`, this._apiHeaders({ allowKeyless: true }), 60_000);
   }
 
   async fetchLevels(coin, hours) {
@@ -147,7 +194,7 @@ export class CohorraClient {
       return this._readFixture(`hl_levels_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin, hours: String(hours) });
-    return this._getJson(`${this.apiUrl}/v1/data/hl/levels?${qs}`, this._apiHeaders({ allowKeyless: true }));
+    return this._getJson(`${this.apiUrl}/v1/data/hl/levels?${qs}`, this._apiHeaders({ allowKeyless: true }), 120_000);
   }
 
   async fetchCascade(coin) {
@@ -155,7 +202,7 @@ export class CohorraClient {
       return this._readFixture("hl_cascade.json");
     }
     const qs = new URLSearchParams({ coin });
-    return this._getJson(`${this.apiUrl}/v1/data/hl/cascade?${qs}`, this._apiHeaders());
+    return this._getJson(`${this.apiUrl}/v1/data/hl/cascade?${qs}`, this._apiHeaders(), 30_000);
   }
 
   async fetchRange(coin, timeframe) {
@@ -163,7 +210,7 @@ export class CohorraClient {
       return this._readFixture(`range_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin, timeframe });
-    return this._getJson(`${this.apiUrl}/v1/data/range?${qs}`, this._apiHeaders());
+    return this._getJson(`${this.apiUrl}/v1/data/range?${qs}`, this._apiHeaders(), 60_000);
   }
 
   async fetchFundingForecast(coin) {
@@ -171,7 +218,7 @@ export class CohorraClient {
       return this._readFixture(`funding_forecast_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin });
-    return this._getJson(`${this.apiUrl}/v1/data/hl/funding-forecast?${qs}`, this._apiHeaders());
+    return this._getJson(`${this.apiUrl}/v1/data/hl/funding-forecast?${qs}`, this._apiHeaders(), 60_000);
   }
 
   async fetchPositioning(coin, hours) {
@@ -179,7 +226,7 @@ export class CohorraClient {
       return this._readFixture(`hl_positioning_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin, hours: String(hours) });
-    return this._getJson(`${this.apiUrl}/v1/data/hl/positioning?${qs}`, this._apiHeaders({ allowKeyless: true }));
+    return this._getJson(`${this.apiUrl}/v1/data/hl/positioning?${qs}`, this._apiHeaders({ allowKeyless: true }), 120_000);
   }
 
   async fetchBookWalls(coin) {
@@ -187,7 +234,7 @@ export class CohorraClient {
       return this._readFixture(`hl_book_walls_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin });
-    return this._getJson(`${this.apiUrl}/v1/data/hl/book-walls?${qs}`, this._apiHeaders());
+    return this._getJson(`${this.apiUrl}/v1/data/hl/book-walls?${qs}`, this._apiHeaders(), 30_000);
   }
 
   async fetchOrderCost(coin, side = "") {
@@ -196,7 +243,7 @@ export class CohorraClient {
     }
     const qs = new URLSearchParams({ coin });
     if (side) qs.set("side", side);
-    return this._getJson(`${this.apiUrl}/v1/data/hl/order-cost?${qs}`, this._apiHeaders());
+    return this._getJson(`${this.apiUrl}/v1/data/hl/order-cost?${qs}`, this._apiHeaders(), 30_000);
   }
 
   async fetchWalletGroups(coin = "") {
@@ -204,6 +251,6 @@ export class CohorraClient {
       return this._readFixture("hl_wallet_groups.json");
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
-    return this._getJson(`${this.apiUrl}/v1/data/hl/wallet-groups${qs}`, this._apiHeaders());
+    return this._getJson(`${this.apiUrl}/v1/data/hl/wallet-groups${qs}`, this._apiHeaders(), 60_000);
   }
 }

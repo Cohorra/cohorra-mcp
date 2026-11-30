@@ -6,7 +6,7 @@ import { TOOL_SPECS, callTool } from "./tools.js";
 
 export const SERVER_INFO = {
   name: "cohorra-mcp",
-  version: "0.2.1",
+  version: "0.2.2",
 };
 
 export const PROTOCOL_VERSION = "2024-11-05";
@@ -15,8 +15,9 @@ export const SERVER_INSTRUCTIONS =
   "Cohorra Data API serves Hyperliquid node chain-state aggregates and calibrated market-microstructure models. " +
   "Every output enforces a >=5 wallet privacy floor with zero wallet addresses. " +
   "Call cohorra_scorecard first to inspect live rolling verification coverage, skill, and degradation status across all models. " +
-  "Free and keyless requests include a full preview across all 9 tools on BTC and ETH (plus 24h-delayed levels and positioning across covered markets); " +
-  "upgrade to Builder ($79/mo) or Scale ($199/mo) for live real-time (<60s) across all 357 main & HIP-3 markets. " +
+  "Free and keyless requests include a live BTC & ETH preview on forecast tools plus 24h-delayed levels and positioning across covered markets — " +
+  "always check as_of and NEVER combine 24h-delayed mark_px from levels/positioning with live preview prices in the same calculation. " +
+  "Rate limits: 15 req/min keyless, 20 req/min Free API key, 120 req/min Builder ($79/mo), 600 req/min Scale ($199/mo); identical recent calls are cached locally in-process (30-120s). " +
   "cohorra_hl_wallet_groups is explicitly experimental (descriptive co-trading holdings only, no direction signal).";
 
 export async function handleJsonRpc(msg, client) {
@@ -85,7 +86,19 @@ export async function handleJsonRpc(msg, client) {
     } catch (err) {
       const payload =
         err instanceof CohorraApiError
-          ? { error: err.code, status: err.status, message: err.message, retry_after_s: err.retryAfterS }
+          ? {
+              error: err.code,
+              status: err.status,
+              message: err.message,
+              retry_after_s: err.retryAfterS,
+              ...(err.code === "rate_limited"
+                ? {
+                    hint: client?.apiKey
+                      ? "Wait retry_after_s seconds or upgrade plan at https://suite.cohorra.com/data/keys (Builder 120 req/min, Scale 600 req/min)."
+                      : "Keyless IP limit is 15 req/min. Wait retry_after_s seconds or mint an instant free/paid API key at https://suite.cohorra.com/data/keys (Free 20, Builder 120, Scale 600 req/min).",
+                  }
+                : {}),
+            }
           : { error: "invalid_arguments", message: err?.message ?? String(err) };
       return {
         jsonrpc: "2.0",

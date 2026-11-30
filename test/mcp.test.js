@@ -52,7 +52,7 @@ test("normalizeCascade reports covered and absent coins cleanly", () => {
   assert.deepEqual(miss.covered_coins, ["BTC"]);
 });
 
-test("priceChanceFromQuantiles computes clamped piecewise-linear CDF odds", () => {
+test("priceChanceFromQuantiles returns exact interior odds and honest bounds in the tails", () => {
   const qs = [100, 110, 120, 130, 140];
   assert.deepEqual(priceChanceFromQuantiles(120, qs), {
     target_price: 120,
@@ -66,18 +66,50 @@ test("priceChanceFromQuantiles computes clamped piecewise-linear CDF odds", () =
     p_above: 0.375,
     tail: "interior",
   });
-  assert.deepEqual(priceChanceFromQuantiles(90, qs), {
-    target_price: 90,
+  assert.deepEqual(priceChanceFromQuantiles(100, qs), {
+    target_price: 100,
     p_below: 0.1,
     p_above: 0.9,
-    tail: "at_or_below_q10",
+    tail: "interior",
+  });
+  assert.deepEqual(priceChanceFromQuantiles(140, qs), {
+    target_price: 140,
+    p_below: 0.9,
+    p_above: 0.1,
+    tail: "interior",
+  });
+  assert.deepEqual(priceChanceFromQuantiles(90, qs), {
+    target_price: 90,
+    p_below: null,
+    p_above: null,
+    p_below_upper_bound: 0.1,
+    p_above_lower_bound: 0.9,
+    tail: "below_q10",
   });
   assert.deepEqual(priceChanceFromQuantiles(150, qs), {
     target_price: 150,
-    p_below: 0.9,
-    p_above: 0.1,
-    tail: "at_or_above_q90",
+    p_below: null,
+    p_above: null,
+    p_below_lower_bound: 0.9,
+    p_above_upper_bound: 0.1,
+    tail: "above_q90",
   });
+});
+
+test("cohorra_range summary prints tail bounds instead of fake 10% point probability", async () => {
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+  const high = await callTool(client, "cohorra_range", { coin: "BTC", timeframe: "1h", target_price: 150000 });
+  assert.equal(high.structuredContent.fan[0].target_odds.p_above, null);
+  assert.equal(high.structuredContent.fan[0].target_odds.p_above_upper_bound, 0.1);
+  assert.equal(high.structuredContent.fan[0].target_odds.tail, "above_q90");
+  assert.match(high.content[0].text, /P\(>150000\) <= 10\.0% \(above q90 tail\)/);
+  assert.doesNotMatch(high.content[0].text, /P\(>150000\)=10\.0%/);
+
+  const low = await callTool(client, "cohorra_range", { coin: "BTC", timeframe: "1h", target_price: 20000 });
+  assert.equal(low.structuredContent.fan[0].target_odds.p_above, null);
+  assert.equal(low.structuredContent.fan[0].target_odds.p_above_lower_bound, 0.9);
+  assert.equal(low.structuredContent.fan[0].target_odds.tail, "below_q10");
+  assert.match(low.content[0].text, /P\(>20000\) >= 90\.0% \(below q10 tail\)/);
 });
 
 test("all 9 tools execute cleanly in fixtures mode", async () => {
@@ -174,7 +206,7 @@ test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, a
   assert.equal(ok.structuredContent.tier, "free");
   assert.equal(ok.structuredContent.delayed, true);
   assert.equal(ok.structuredContent.delay_hours, 24);
-  assert.match(ok.content[0].text, /DELAYED 24h on free tier/);
+  assert.match(ok.content[0].text, /^\[DELAYED 24h on free tier — historical snapshot/);
   assert.equal(seen[2].url, "https://edge.cohorra.com/v1/data/hl/levels?coin=ETH&hours=12");
   assert.equal(seen[2].auth, "Bearer ck_live_test_key_0123456789abcdef0123456789abcdef");
 
@@ -186,6 +218,64 @@ test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, a
   const errBody = JSON.parse(limited.result.content[0].text);
   assert.equal(errBody.error, "rate_limited");
   assert.equal(errBody.retry_after_s, 30);
+  assert.match(errBody.hint, /suite\.cohorra\.com\/data\/keys/);
+});
+
+test("CohorraClient caches responses within TTL, deduplicates concurrent calls, and never caches 429 errors", async () => {
+  let now = 1_000_000;
+  let calls = 0;
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+
+  const mockFetch = async (url) => {
+    calls += 1;
+    if (url.includes("RATELIMIT")) {
+      return new Response(JSON.stringify({ error: "rate", words: "Rate limit exceeded" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "60" },
+      });
+    }
+    if (calls === 1) await firstGate;
+    return new Response(JSON.stringify({ product: "cohorra_scorecard", status: "ok", call_seq: calls, models: {} }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: mockFetch,
+    nowImpl: () => now,
+  });
+
+  // Two concurrent identical calls share a single network fetch (single-flight).
+  const p1 = client.fetchScorecard();
+  const p2 = client.fetchScorecard();
+  releaseFirst();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(calls, 1);
+  assert.equal(r1.call_seq, 1);
+  assert.equal(r2.call_seq, 1);
+
+  // Subsequent call within 60s TTL serves from cache without hitting network.
+  now += 30_000;
+  const r3 = await client.fetchScorecard();
+  assert.equal(calls, 1);
+  assert.equal(r3.call_seq, 1);
+
+  // After 60s TTL expires, fetches fresh data.
+  now += 31_000;
+  const r4 = await client.fetchScorecard();
+  assert.equal(calls, 2);
+  assert.equal(r4.call_seq, 2);
+
+  // Errors (429) are never cached.
+  await assert.rejects(() => client.fetchLevels("RATELIMIT", 24), /Rate limit exceeded/);
+  await assert.rejects(() => client.fetchLevels("RATELIMIT", 24), /Rate limit exceeded/);
+  assert.equal(calls, 4);
 });
 
 test("stdio subprocess handles initialize instructions, tools/list, and all 9 tools/call requests", async () => {

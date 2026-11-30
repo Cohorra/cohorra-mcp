@@ -195,12 +195,26 @@ export function priceChanceFromQuantiles(targetPrice, qs, probs = [0.1, 0.25, 0.
   if (!isFiniteNum(targetPrice) || !Array.isArray(qs) || qs.length !== probs.length || qs.some((x) => !isFiniteNum(x))) {
     return null;
   }
-  if (targetPrice <= qs[0]) {
-    return { target_price: targetPrice, p_below: probs[0], p_above: round4(1 - probs[0]), tail: "at_or_below_q10" };
+  if (targetPrice < qs[0]) {
+    return {
+      target_price: targetPrice,
+      p_below: null,
+      p_above: null,
+      p_below_upper_bound: probs[0],
+      p_above_lower_bound: round4(1 - probs[0]),
+      tail: "below_q10",
+    };
   }
   const last = qs.length - 1;
-  if (targetPrice >= qs[last]) {
-    return { target_price: targetPrice, p_below: probs[last], p_above: round4(1 - probs[last]), tail: "at_or_above_q90" };
+  if (targetPrice > qs[last]) {
+    return {
+      target_price: targetPrice,
+      p_below: null,
+      p_above: null,
+      p_below_lower_bound: probs[last],
+      p_above_upper_bound: round4(1 - probs[last]),
+      tail: "above_q90",
+    };
   }
   for (let i = 0; i < last; i++) {
     const lo = qs[i];

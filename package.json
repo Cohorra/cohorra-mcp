@@ -1,6 +1,6 @@
 {
   "name": "@cohorra/mcp",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Model Context Protocol (MCP) server for Cohorra Hyperliquid chain-state data and calibrated derivatives forecasts.",
   "type": "module",
   "license": "MIT",

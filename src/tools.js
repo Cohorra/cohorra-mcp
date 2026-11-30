@@ -235,9 +235,17 @@ function summarize(toolName, data) {
       ];
       for (const h of data.fan) {
         const cal = h.calibration ? ` [80% live cov ${(h.calibration.outer_80_coverage * 100).toFixed(1)}%]` : "";
-        const odds = h.target_odds
-          ? ` | P(>${h.target_odds.target_price})=${(h.target_odds.p_above * 100).toFixed(1)}%`
-          : "";
+        let odds = "";
+        if (h.target_odds) {
+          const to = h.target_odds;
+          if (to.tail === "above_q90") {
+            odds = ` | P(>${to.target_price}) <= ${(to.p_above_upper_bound * 100).toFixed(1)}% (above q90 tail)`;
+          } else if (to.tail === "below_q10") {
+            odds = ` | P(>${to.target_price}) >= ${(to.p_above_lower_bound * 100).toFixed(1)}% (below q10 tail)`;
+          } else if (typeof to.p_above === "number") {
+            odds = ` | P(>${to.target_price})=${(to.p_above * 100).toFixed(1)}%`;
+          }
+        }
         lines.push(`  +${h.horizon_min}m: q10 ${h.q10} | q50 ${h.q50} | q90 ${h.q90}${cal}${odds}`);
       }
       return lines.join("\n");
@@ -368,8 +376,10 @@ export async function callTool(client, name, args = {}) {
     if (raw.field_notes && typeof raw.field_notes === "object") data.field_notes = raw.field_notes;
   }
 
-  const delayBanner = data.delayed ? ` [DELAYED ${data.delay_hours ?? 24}h on ${data.tier ?? "free"} tier]` : "";
-  const summary = `${summarize(name, data)}${delayBanner}`;
+  const delayBanner = data.delayed
+    ? `[DELAYED ${data.delay_hours ?? 24}h on ${data.tier ?? "free"} tier — historical snapshot; do not compare mark_px directly against live preview tools]\n`
+    : "";
+  const summary = `${delayBanner}${summarize(name, data)}`;
   return {
     content: [{ type: "text", text: `${summary}\n\n${JSON.stringify(data, null, 2)}` }],
     structuredContent: data,
