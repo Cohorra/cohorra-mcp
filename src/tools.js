@@ -1,8 +1,11 @@
 // Tool definitions and execution handlers for @cohorra/mcp.
 
+import { CohorraApiError } from "./client.js";
 import {
   ALLOWED_TIMEFRAMES,
   clampHours,
+  normalizeAsOf,
+  normalizeBookWalls,
   normalizeCascade,
   normalizeCoin,
   normalizeFundingForecast,
@@ -50,6 +53,11 @@ export const TOOL_SPECS = [
           maximum: 96,
           default: 1,
           description: "Hourly snapshots to include (1 to 96; default 1 for token-lean latest snapshot).",
+        },
+        as_of: {
+          type: "string",
+          description:
+            "Optional point-in-time cutoff (ISO-8601 UTC timestamp like 2026-11-30T12:00:00Z, or unix ms) to bound returned snapshots.",
         },
       },
       required: ["coin"],
@@ -148,6 +156,11 @@ export const TOOL_SPECS = [
           default: 1,
           description: "Hourly snapshots to include (1 to 96; default 1 for token-lean latest snapshot).",
         },
+        as_of: {
+          type: "string",
+          description:
+            "Optional point-in-time cutoff (ISO-8601 UTC timestamp like 2026-11-30T12:00:00Z, or unix ms) to bound returned snapshots.",
+        },
       },
       required: ["coin"],
     },
@@ -155,7 +168,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_book_walls",
     description:
-      "Standing Hyperliquid order-book walls with calibrated hold probability, anonymized track record (zero addresses), and rolling calibration. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -310,7 +323,7 @@ export function renderPrompt(name, args = {}) {
               `Build a concise, institutional Hyperliquid risk brief for ${coin}. ` +
               `1) Call cohorra_scorecard first (skip if already checked in this session). ` +
               `2) Call in parallel: cohorra_hl_levels(coin="${coin}", hours=1), cohorra_hl_cascade(coin="${coin}"), cohorra_hl_positioning(coin="${coin}", hours=1), and cohorra_range(coin="${coin}", timeframe="1h"). ` +
-              `3) Cite exact as_of timestamps and clearly state if any response is 24h-delayed on Free tier. Report near-mark <=2%/<=5% liquidation clusters, +/-1%/+/-2% calibrated cascade medians vs static maps, crowding split, and 1h-24h Range q10/q50/q90 bands.`,
+              `3) Always cite exact as_of timestamps and delay_hours from every tool, and clearly disclose when Free-tier responses are 24h delayed. Report near-mark <=2%/<=5% liquidation clusters, +/-1%/+/-2% calibrated cascade medians vs static maps, crowding split, and 1h-24h Range q10/q50/q90 bands.`,
           },
         },
       ],
@@ -334,7 +347,7 @@ export function renderPrompt(name, args = {}) {
               `Evaluate execution conditions on Hyperliquid for ${coin}${side ? ` (${side} side)` : ""}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_hl_order_cost(coin="${coin}"${sideArg}), cohorra_hl_book_walls(coin="${coin}"), and cohorra_hl_levels(coin="${coin}", hours=1). ` +
-              `3) Compare naive L2 walk vs calibrated impact quantiles and 30s replenishment across $50K-$5M rungs, note any standing walls with high hold probability near mark, and flag any nearby liquidation cliff. Always cite as_of and delay_hours.`,
+              `3) Compare naive L2 walk vs calibrated impact quantiles and 30s replenishment across $50K-$5M rungs, note any standing walls with high hold probability near mark, and flag any nearby liquidation cliff. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
       ],
@@ -353,7 +366,7 @@ export function renderPrompt(name, args = {}) {
               `Assess Hyperliquid funding carry and sign-flip risk for ${coin}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_funding_forecast(coin="${coin}"), cohorra_hl_positioning(coin="${coin}", hours=1), and cohorra_hl_cascade(coin="${coin}"). ` +
-              `3) Report current hourly settlement (bp/8h and APR %), k=3h and k=8h q25/q50/q75 and p_flip, long/short crowding, and whether +/-2% forced liquidations threaten the carry trade. Always cite as_of and delay_hours.`,
+              `3) Report current hourly settlement (bp/8h and APR %), k=3h and k=8h q25/q50/q75 and p_flip, long/short crowding, and whether +/-2% forced liquidations threaten the carry trade. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
       ],
@@ -372,7 +385,7 @@ export function renderPrompt(name, args = {}) {
               `Run a cross-venue funding arbitrage and consensus scan focused on ${coin}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_dex_funding(view="spreads", min_oi_usd=1000000, limit=15), cohorra_funding_forecast(coin="${coin}", venue="all", include_spreads=true), and cohorra_cex_context(coin="${coin}"). ` +
-              `3) Highlight the top liquid cross-DEX spreads (min leg OI >= $1M), compare HL vs Binance/OKX 8h forward funding spread compression & flip odds, and summarize OI share & spot-perp basis. Always cite as_of and delay_hours.`,
+              `3) Highlight the top liquid cross-DEX spreads (min leg OI >= $1M), compare HL vs Binance/OKX 8h forward funding spread compression & flip odds, and summarize OI share & spot-perp basis. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
       ],
@@ -576,9 +589,30 @@ function summarize(toolName, data) {
   }
 }
 
+const TOOL_SPEC_BY_NAME = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
+
 export async function callTool(client, name, args = {}) {
   if (!args || typeof args !== "object" || Array.isArray(args)) {
-    throw new Error("Tool arguments must be a JSON object");
+    throw new CohorraApiError("Tool arguments must be a JSON object", {
+      status: 400,
+      code: "invalid_arguments",
+    });
+  }
+
+  const spec = TOOL_SPEC_BY_NAME.get(name);
+  if (!spec) {
+    throw new CohorraApiError(`Unknown tool: ${name}`, { status: 400, code: "unknown_tool" });
+  }
+
+  const allowedKeys = Object.keys(spec.inputSchema?.properties ?? {});
+  const allowedSet = new Set(allowedKeys);
+  const unknownKeys = Object.keys(args).filter((k) => !allowedSet.has(k));
+  if (unknownKeys.length > 0) {
+    const allowedText = allowedKeys.length > 0 ? allowedKeys.join(", ") : "(none)";
+    throw new CohorraApiError(
+      `Unknown argument(s) for ${name}: ${unknownKeys.join(", ")}. Allowed arguments: ${allowedText}.`,
+      { status: 400, code: "invalid_arguments" },
+    );
   }
 
   let data;
@@ -592,7 +626,8 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_hl_levels": {
       const coin = normalizeCoin(args.coin);
       const hours = clampHours(args.hours, 1, 96);
-      raw = await client.fetchLevels(coin, hours);
+      const asOf = normalizeAsOf(args.as_of);
+      raw = await client.fetchLevels(coin, hours, { asOf });
       data = normalizeLevels(raw, { coin, hours });
       break;
     }
@@ -633,14 +668,15 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_hl_positioning": {
       const coin = normalizeCoin(args.coin);
       const hours = clampHours(args.hours, 1, 96);
-      raw = await client.fetchPositioning(coin, hours);
+      const asOf = normalizeAsOf(args.as_of);
+      raw = await client.fetchPositioning(coin, hours, { asOf });
       data = normalizePositioning(raw, { coin, hours });
       break;
     }
     case "cohorra_hl_book_walls": {
       const coin = normalizeCoin(args.coin);
       raw = await client.fetchBookWalls(coin);
-      data = raw;
+      data = normalizeBookWalls(raw);
       break;
     }
     case "cohorra_hl_order_cost": {

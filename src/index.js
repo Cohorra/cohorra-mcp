@@ -27,6 +27,8 @@ export {
 } from "./init.js";
 export {
   ALLOWED_TIMEFRAMES,
+  normalizeAsOf,
+  normalizeBookWalls,
   normalizeCoin,
   normalizeLevels,
   normalizeCascade,

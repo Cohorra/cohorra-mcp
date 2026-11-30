@@ -2,7 +2,7 @@
   "product": "cohorra_funding_forecast",
   "schema": "funding_forecast/1",
   "coin": "BTC",
-  "venue": "hyperliquid",
+  "venue": "all",
   "issued_at": "2026-11-28T16:01:00Z",
   "unit": "bp_per_8h",
   "venues": [
@@ -29,11 +29,142 @@
           "p_flip": 0.1609
         }
       ]
+    },
+    {
+      "venue": "binance",
+      "interval_h": 8.0,
+      "from_ts": "2026-11-28T16:00:00Z",
+      "last_rate": 0.42,
+      "horizons": [
+        {
+          "k": 1,
+          "settles_at": "2026-11-29T00:00:00Z",
+          "q25": null,
+          "q50": null,
+          "q75": null,
+          "p_flip": 0.14
+        },
+        {
+          "k": 3,
+          "settles_at": "2026-11-29T16:00:00Z",
+          "q25": 0.22,
+          "q50": 0.48,
+          "q75": 0.74,
+          "p_flip": 0.21
+        }
+      ]
+    },
+    {
+      "venue": "okx",
+      "interval_h": 8.0,
+      "from_ts": "2026-11-28T16:00:00Z",
+      "last_rate": 0.35,
+      "horizons": [
+        {
+          "k": 1,
+          "settles_at": "2026-11-29T00:00:00Z",
+          "q25": 0.18,
+          "q50": 0.41,
+          "q75": 0.66,
+          "p_flip": 0.19
+        }
+      ]
     }
   ],
   "skill": {
     "hyperliquid/3": { "skill": 0.1287, "brier_skill": 0.1409 },
-    "hyperliquid/8": { "skill": 0.1403, "brier_skill": 0.1626 }
+    "hyperliquid/8": { "skill": 0.1403, "brier_skill": 0.1626 },
+    "binance/3": { "skill": 0.112, "brier_skill": 0.125 },
+    "okx/1": { "skill": 0.105, "brier_skill": 0.118 }
+  },
+  "live_spreads": {
+    "hl_vs_binance": {
+      "hl_live_bp8h": 1.05,
+      "cex_live_bp8h": 0.45,
+      "spread_bp8h": 0.6,
+      "spread_apr_pct": 6.57,
+      "basis": "live_accruing",
+      "as_of_ms": 1795881660000
+    },
+    "hl_vs_okx": {
+      "hl_live_bp8h": 1.05,
+      "cex_live_bp8h": 0.38,
+      "spread_bp8h": 0.67,
+      "spread_apr_pct": 7.34,
+      "basis": "live_accruing",
+      "as_of_ms": 1795881660000
+    }
+  },
+  "last_settled_spreads": {
+    "hl_vs_binance": {
+      "hl_last_bp8h": 1.0,
+      "cex_last_bp8h": 0.42,
+      "spread_bp8h": 0.58,
+      "spread_apr_pct": 6.35,
+      "hl_from_ts": "2026-11-28T16:00:00Z",
+      "cex_from_ts": "2026-11-28T16:00:00Z",
+      "basis": "last_settled"
+    },
+    "hl_vs_okx": {
+      "hl_last_bp8h": 1.0,
+      "cex_last_bp8h": 0.35,
+      "spread_bp8h": 0.65,
+      "spread_apr_pct": 7.12,
+      "hl_from_ts": "2026-11-28T16:00:00Z",
+      "cex_from_ts": "2026-11-28T16:00:00Z",
+      "basis": "last_settled"
+    }
+  },
+  "forecast_spreads_8h": {
+    "hl_vs_binance": {
+      "hl_k": 8,
+      "cex_k": 1,
+      "horizon_hours": 8,
+      "hl_q25_bp8h": 0.2931,
+      "hl_q50_bp8h": 0.8926,
+      "hl_q75_bp8h": 0.9882,
+      "cex_q25_bp8h": null,
+      "cex_q50_bp8h": null,
+      "cex_q75_bp8h": null,
+      "predicted_spread_bp8h": 0.41,
+      "predicted_spread_apr_pct": 4.49,
+      "hl_p_flip_8h": 0.1609,
+      "cex_p_flip_8h": 0.14,
+      "spread_compression_bp8h": -0.19,
+      "spread_compression_basis": "live_accruing"
+    },
+    "hl_vs_okx": {
+      "hl_k": 8,
+      "cex_k": 1,
+      "horizon_hours": 8,
+      "hl_q25_bp8h": 0.2931,
+      "hl_q50_bp8h": 0.8926,
+      "hl_q75_bp8h": 0.9882,
+      "cex_q25_bp8h": 0.18,
+      "cex_q50_bp8h": 0.41,
+      "cex_q75_bp8h": 0.66,
+      "predicted_spread_bp8h": 0.4826,
+      "predicted_spread_apr_pct": 5.28,
+      "hl_p_flip_8h": 0.1609,
+      "cex_p_flip_8h": 0.19,
+      "spread_compression_bp8h": -0.1874,
+      "spread_compression_basis": "live_accruing"
+    }
+  },
+  "carry_persistence_24h": {
+    "venue": "binance",
+    "k": 3,
+    "horizon_hours": 24,
+    "settles_at": "2026-11-29T16:00:00Z",
+    "q25": 0.22,
+    "q50": 0.48,
+    "q75": 0.74,
+    "p_flip": 0.21
+  },
+  "field_notes": {
+    "last_rate": "Most recent settled funding print at from_ts (normalized to bp_per_8h), not the currently accruing live rate; live_spreads uses live accruing rates (basis: 'live_accruing') while last_settled_spreads uses settled prints (basis: 'last_settled').",
+    "unit": "All rates, quantiles (q25/q50/q75), and spreads are normalized to bp_per_8h; interval_h is each venue's settlement cadence in hours.",
+    "k1_point_quantiles": "k=1 point quantiles (q25/q50/q75) on Hyperliquid and Binance are intentionally withheld (flip-only; did not clear confirm-window MAE floor)."
   },
   "age_s": 95,
   "stale": false,

@@ -3,6 +3,26 @@
 export const ALLOWED_TIMEFRAMES = ["5m", "15m", "1h", "4h"];
 
 const COIN_RE = /^(?:[A-Za-z0-9]{1,12}:)?[A-Za-z0-9]{1,20}$/;
+const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
+
+export function normalizeAsOf(raw) {
+  if (raw === undefined || raw === null || raw === "") return "";
+  if (typeof raw !== "string" && typeof raw !== "number") {
+    throw new Error("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+  }
+  const s = String(raw).trim();
+  if (!s) return "";
+  if (/^\d{10,15}$/.test(s)) {
+    const n = Number(s);
+    if (Number.isSafeInteger(n) && n > 0) return s;
+    throw new Error("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+  }
+  if (ISO_UTC_RE.test(s)) {
+    const ms = Date.parse(s);
+    if (Number.isFinite(ms) && ms > 0) return s;
+  }
+  throw new Error("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+}
 
 export function normalizeCoin(raw) {
   const s = String(raw ?? "").trim();
@@ -310,7 +330,7 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
   if (
     reqVenue !== "hyperliquid" ||
     wantsSpreads ||
-    (!suppressSpreads && (clean.live_spreads || clean.forecast_spreads_8h))
+    (!suppressSpreads && (clean.live_spreads || clean.last_settled_spreads || clean.forecast_spreads_8h))
   ) {
     return {
       product: "cohorra_funding_forecast",
@@ -321,11 +341,14 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
       as_of: typeof clean.issued_at === "string" ? clean.issued_at : clean.as_of ?? null,
       age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
       stale: Boolean(clean.stale),
+      ...(typeof clean.stale_words === "string" || clean.stale_words === null ? { stale_words: clean.stale_words } : {}),
       ...(Array.isArray(clean.venues) ? { venues: clean.venues } : {}),
       ...(!suppressSpreads && clean.live_spreads ? { live_spreads: clean.live_spreads } : {}),
+      ...(!suppressSpreads && clean.last_settled_spreads ? { last_settled_spreads: clean.last_settled_spreads } : {}),
       ...(!suppressSpreads && clean.forecast_spreads_8h ? { forecast_spreads_8h: clean.forecast_spreads_8h } : {}),
       ...(!suppressSpreads && clean.carry_persistence_24h ? { carry_persistence_24h: clean.carry_persistence_24h } : {}),
       ...(clean.skill ? { skill: clean.skill } : {}),
+      ...(clean.field_notes && typeof clean.field_notes === "object" ? { field_notes: clean.field_notes } : {}),
     };
   }
   const venues = Array.isArray(clean.venues) ? clean.venues : [];
@@ -378,8 +401,30 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
     as_of: typeof clean.issued_at === "string" ? clean.issued_at : null,
     age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
     stale: Boolean(clean.stale),
+    ...(typeof clean.stale_words === "string" || clean.stale_words === null ? { stale_words: clean.stale_words } : {}),
+    ...(clean.field_notes && typeof clean.field_notes === "object" ? { field_notes: clean.field_notes } : {}),
     horizons,
   };
+}
+
+function stripFieldDeep(val, keyToStrip) {
+  if (Array.isArray(val)) {
+    return val.map((item) => stripFieldDeep(item, keyToStrip));
+  }
+  if (val && typeof val === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (k === keyToStrip) continue;
+      out[k] = stripFieldDeep(v, keyToStrip);
+    }
+    return out;
+  }
+  return val;
+}
+
+export function normalizeBookWalls(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return stripFieldDeep(raw, "wallet_track_record");
 }
 
 export function normalizePositioning(raw, { coin, hours }) {

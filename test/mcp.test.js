@@ -5,14 +5,17 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  CohorraApiError,
   CohorraClient,
   PROMPT_SPECS,
   SERVER_INSTRUCTIONS,
   TOOL_SPECS,
   callTool,
   handleJsonRpc,
+  normalizeBookWalls,
   normalizeCascade,
   normalizeCoin,
+  normalizeFundingForecast,
   priceChanceFromQuantiles,
 } from "../src/index.js";
 
@@ -134,13 +137,22 @@ test("all 11 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(range.structuredContent.available, true);
   assert.equal(range.structuredContent.fan[0].target_odds.p_above, 0.25);
 
-  const funding = await callTool(client, "cohorra_funding_forecast", { coin: "BTC" });
-  assert.equal(funding.structuredContent.available, true);
+  const fundingAll = await callTool(client, "cohorra_funding_forecast", { coin: "BTC", venue: "all" });
+  assert.equal(fundingAll.structuredContent.available, true);
+  assert.equal(fundingAll.structuredContent.live_spreads.hl_vs_binance.hl_live_bp8h, 1.05);
+  assert.equal(fundingAll.structuredContent.live_spreads.hl_vs_binance.cex_live_bp8h, 0.45);
+  assert.equal(fundingAll.structuredContent.live_spreads.hl_vs_binance.basis, "live_accruing");
+  assert.equal(fundingAll.structuredContent.last_settled_spreads.hl_vs_binance.basis, "last_settled");
+  assert.ok(fundingAll.structuredContent.field_notes?.last_rate);
+  assert.equal(fundingAll.structuredContent.stale_words, null);
+
+  const fundingHlOnly = await callTool(client, "cohorra_funding_forecast", { coin: "BTC", include_spreads: false });
+  assert.equal(fundingHlOnly.structuredContent.available, true);
   assert.deepEqual(
-    funding.structuredContent.horizons.map((h) => h.k_settlements),
+    fundingHlOnly.structuredContent.horizons.map((h) => h.k_settlements),
     [3, 8],
   );
-  assert.equal(funding.structuredContent.horizons[0].q50_apr_pct, 10.26);
+  assert.equal(fundingHlOnly.structuredContent.horizons[0].q50_apr_pct, 10.26);
 
   const pos = await callTool(client, "cohorra_hl_positioning", { coin: "BTC", hours: 2 });
   assert.equal(pos.structuredContent.crowding.long_wallets, 24203);
@@ -149,6 +161,7 @@ test("all 11 tools execute cleanly in fixtures mode with live Edge wire shapes",
   const walls = await callTool(client, "cohorra_hl_book_walls", { coin: "BTC" });
   assert.equal(walls.structuredContent.product, "cohorra_book_walls");
   assert.equal(walls.structuredContent.walls.length, 1);
+  assert.equal("wallet_track_record" in walls.structuredContent.walls[0], false);
 
   const cost = await callTool(client, "cohorra_hl_order_cost", { coin: "BTC" });
   assert.equal(cost.structuredContent.product, "cohorra_order_cost");
@@ -412,7 +425,7 @@ test("all 11 tools expose readOnly/idempotent annotations, lean hours=1 defaults
   assert.equal(bad.error.code, -32602);
 });
 
-test("Wave 3 tools (dex_funding, cex_context, multi-venue funding_forecast) match live Edge wire schemas and honor include_spreads=false", async () => {
+test("Cross-venue tools (dex_funding, cex_context, multi-venue funding_forecast) match live Edge wire schemas and honor include_spreads=false", async () => {
   const seenUrls = [];
   const mockFetch = async (url) => {
     seenUrls.push(url);
@@ -685,4 +698,283 @@ test("formatters render em-dash or omit tags on null percentages (never 0.0%) an
 
   const emptyDex = await callTool(client, "cohorra_dex_funding", { coin: "BTC" });
   assert.deepEqual(emptyDex.structuredContent, {});
+});
+
+test("as_of is declared in schema, forwarded on levels/positioning, separated in cache keys, and validated", async () => {
+  const levelsSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_levels");
+  const posSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_positioning");
+  assert.equal(levelsSpec.inputSchema.properties.as_of.type, "string");
+  assert.equal(posSpec.inputSchema.properties.as_of.type, "string");
+
+  const seenUrls = [];
+  let seq = 0;
+  const mockFetch = async (url) => {
+    seq += 1;
+    seenUrls.push(url);
+    const u = new URL(url);
+    return new Response(
+      JSON.stringify({
+        coin: u.searchParams.get("coin"),
+        state: "ok",
+        as_of: u.searchParams.get("as_of") ?? "latest",
+        reason: `call_${seq}`,
+        hours: [],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: mockFetch,
+    cacheEnabled: true,
+    checkUpdates: false,
+  });
+
+  // Levels: no as_of, ISO as_of, unix-ms as_of must NOT collide in cache; repeat ISO must hit cache.
+  const lvLatest = await callTool(client, "cohorra_hl_levels", { coin: "BTC", hours: 1 });
+  const lvIso1 = await callTool(client, "cohorra_hl_levels", {
+    coin: "BTC",
+    hours: 1,
+    as_of: "2026-11-30T12:00:00Z",
+  });
+  const lvMs = await callTool(client, "cohorra_hl_levels", {
+    coin: "BTC",
+    hours: 1,
+    as_of: "1796040000000",
+  });
+  const lvIsoRepeat = await callTool(client, "cohorra_hl_levels", {
+    coin: "BTC",
+    hours: 1,
+    as_of: "2026-11-30T12:00:00Z",
+  });
+
+  assert.equal(seenUrls.length, 3);
+  assert.equal(seenUrls[0], "https://edge.cohorra.com/v1/data/hl/levels?coin=BTC&hours=1");
+  assert.equal(seenUrls[1], "https://edge.cohorra.com/v1/data/hl/levels?coin=BTC&hours=1&as_of=2026-11-30T12%3A00%3A00Z");
+  assert.equal(seenUrls[2], "https://edge.cohorra.com/v1/data/hl/levels?coin=BTC&hours=1&as_of=1796040000000");
+  assert.equal(lvLatest.structuredContent.reason, "call_1");
+  assert.equal(lvIso1.structuredContent.reason, "call_2");
+  assert.equal(lvMs.structuredContent.reason, "call_3");
+  assert.equal(lvIsoRepeat.structuredContent.reason, "call_2");
+
+  // Positioning: as_of forwarded and cache-key separated.
+  const posLatest = await callTool(client, "cohorra_hl_positioning", { coin: "ETH", hours: 1 });
+  const posIso = await callTool(client, "cohorra_hl_positioning", {
+    coin: "ETH",
+    hours: 1,
+    as_of: "2026-11-30T10:00:00Z",
+  });
+  const posIsoRepeat = await callTool(client, "cohorra_hl_positioning", {
+    coin: "ETH",
+    hours: 1,
+    as_of: "2026-11-30T10:00:00Z",
+  });
+
+  assert.equal(seenUrls.length, 5);
+  assert.equal(seenUrls[3], "https://edge.cohorra.com/v1/data/hl/positioning?coin=ETH&hours=1");
+  assert.equal(
+    seenUrls[4],
+    "https://edge.cohorra.com/v1/data/hl/positioning?coin=ETH&hours=1&as_of=2026-11-30T10%3A00%3A00Z",
+  );
+  assert.equal(posLatest.structuredContent.reason, "call_4");
+  assert.equal(posIso.structuredContent.reason, "call_5");
+  assert.equal(posIsoRepeat.structuredContent.reason, "call_5");
+
+  // Malformed as_of rejected cleanly via handleJsonRpc (isError: true).
+  const badAsOf = await handleJsonRpc(
+    {
+      jsonrpc: "2.0",
+      id: 40,
+      method: "tools/call",
+      params: { name: "cohorra_hl_levels", arguments: { coin: "BTC", as_of: "not-a-timestamp" } },
+    },
+    client,
+  );
+  assert.equal(badAsOf.result.isError, true);
+  const badPayload = JSON.parse(badAsOf.result.content[0].text);
+  assert.equal(badPayload.error, "invalid_arguments");
+  assert.match(badPayload.message, /as_of must be an ISO-8601 UTC timestamp/);
+  assert.equal(seenUrls.length, 5);
+});
+
+test("unknown tool arguments are rejected cleanly with isError: true naming unknown and allowed keys", async () => {
+  let fetchCalls = 0;
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () => {
+      fetchCalls += 1;
+      return new Response("{}", { status: 200 });
+    },
+    checkUpdates: false,
+  });
+
+  await assert.rejects(
+    () => callTool(client, "cohorra_hl_levels", { coin: "BTC", bogus_param: 123, extra: "x" }),
+    (err) => {
+      assert.ok(err instanceof CohorraApiError);
+      assert.equal(err.code, "invalid_arguments");
+      assert.equal(err.status, 400);
+      assert.match(err.message, /bogus_param, extra/);
+      assert.match(err.message, /coin, hours, as_of/);
+      return true;
+    },
+  );
+
+  const rpcErr = await handleJsonRpc(
+    {
+      jsonrpc: "2.0",
+      id: 41,
+      method: "tools/call",
+      params: { name: "cohorra_hl_levels", arguments: { coin: "BTC", typo_key: true } },
+    },
+    client,
+  );
+  assert.equal(rpcErr.result.isError, true);
+  const body = JSON.parse(rpcErr.result.content[0].text);
+  assert.equal(body.error, "invalid_arguments");
+  assert.equal(body.status, 400);
+  assert.match(body.message, /Unknown argument\(s\) for cohorra_hl_levels: typo_key/);
+  assert.match(body.message, /Allowed arguments: coin, hours, as_of/);
+
+  const rpcNoArgsTool = await handleJsonRpc(
+    {
+      jsonrpc: "2.0",
+      id: 42,
+      method: "tools/call",
+      params: { name: "cohorra_scorecard", arguments: { coin: "BTC" } },
+    },
+    client,
+  );
+  assert.equal(rpcNoArgsTool.result.isError, true);
+  const noArgsBody = JSON.parse(rpcNoArgsTool.result.content[0].text);
+  assert.equal(noArgsBody.error, "invalid_arguments");
+  assert.match(noArgsBody.message, /Unknown argument\(s\) for cohorra_scorecard: coin/);
+  assert.match(noArgsBody.message, /Allowed arguments: \(none\)/);
+
+  assert.equal(fetchCalls, 0);
+});
+
+test("normalizeFundingForecast preserves last_settled_spreads and stale_words and respects include_spreads=false", () => {
+  const raw = {
+    coin: "BTC",
+    issued_at: "2026-11-30T12:00:00Z",
+    unit: "bp_per_8h",
+    age_s: 4200,
+    stale: true,
+    stale_words: "Forecast feed is 70m old (>60m threshold).",
+    venues: [
+      {
+        venue: "hyperliquid",
+        interval_h: 1,
+        last_rate: 1.0,
+        horizons: [{ k: 3, settles_at: "2026-11-30T15:00:00Z", q25: 0.5, q50: 0.9, q75: 1.1, p_flip: 0.1 }],
+      },
+      {
+        venue: "binance",
+        interval_h: 8,
+        last_rate: 0.4,
+        horizons: [{ k: 3, settles_at: "2026-12-01T12:00:00Z", q25: 0.2, q50: 0.5, q75: 0.7, p_flip: 0.2 }],
+      },
+    ],
+    live_spreads: {
+      hl_vs_binance: { hl_live_bp8h: 1.05, cex_live_bp8h: 0.45, spread_bp8h: 0.6, basis: "live_accruing" },
+    },
+    last_settled_spreads: {
+      hl_vs_binance: { hl_last_bp8h: 1.0, cex_last_bp8h: 0.4, spread_bp8h: 0.6, basis: "last_settled" },
+    },
+    forecast_spreads_8h: {
+      hl_vs_binance: { predicted_spread_bp8h: 0.35 },
+    },
+    carry_persistence_24h: { venue: "binance", k: 3, q50: 0.5 },
+    skill: { "hyperliquid/3": { skill: 0.12, brier_skill: 0.14 } },
+    field_notes: { last_rate: "Settled print note" },
+  };
+
+  const withSpreads = normalizeFundingForecast(raw, { coin: "BTC", venue: "all" });
+  assert.deepEqual(withSpreads.last_settled_spreads, raw.last_settled_spreads);
+  assert.deepEqual(withSpreads.live_spreads, raw.live_spreads);
+  assert.equal(withSpreads.stale, true);
+  assert.equal(withSpreads.stale_words, "Forecast feed is 70m old (>60m threshold).");
+  assert.deepEqual(withSpreads.field_notes, raw.field_notes);
+
+  const withoutSpreads = normalizeFundingForecast(raw, { coin: "BTC", venue: "all", includeSpreads: false });
+  assert.equal(withoutSpreads.live_spreads, undefined);
+  assert.equal(withoutSpreads.last_settled_spreads, undefined);
+  assert.equal(withoutSpreads.forecast_spreads_8h, undefined);
+  assert.equal(withoutSpreads.carry_persistence_24h, undefined);
+  assert.equal(withoutSpreads.stale_words, "Forecast feed is 70m old (>60m threshold).");
+
+  const hlOnly = normalizeFundingForecast(raw, { coin: "BTC", venue: "hyperliquid", includeSpreads: false });
+  assert.equal(hlOnly.stale_words, "Forecast feed is 70m old (>60m threshold).");
+  assert.equal(hlOnly.horizons.length, 1);
+});
+
+test("cohorra_hl_book_walls strips wallet_track_record in depth, formats cleanly, and avoids track-record copy", async () => {
+  const wallsSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_book_walls");
+  assert.doesNotMatch(wallsSpec.description, /track record/i);
+  assert.match(wallsSpec.description, /calibrated hold probability and rolling forward verification/i);
+
+  const leakyPayload = {
+    product: "cohorra_book_walls",
+    venue: "hyperliquid",
+    coin: "BTC",
+    state: "live",
+    as_of_ms: 1795985200000,
+    wallet_track_record: { leaked: true },
+    walls: [
+      {
+        coin: "BTC",
+        side: "bid",
+        price: 60120,
+        size_usd: 550000,
+        hold_prob: 0.64,
+        usual_hold_rate: 0.007,
+        wallet_track_record: { reached_count: 210, held_rate: 0.72 },
+      },
+    ],
+    verification: { status: "live" },
+  };
+
+  const normalized = normalizeBookWalls(leakyPayload);
+  assert.equal("wallet_track_record" in normalized, false);
+  assert.equal("wallet_track_record" in normalized.walls[0], false);
+  assert.equal(normalized.walls[0].hold_prob, 0.64);
+  // Input object must not be mutated.
+  assert.ok(leakyPayload.walls[0].wallet_track_record);
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () => new Response(JSON.stringify(leakyPayload), { status: 200 }),
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  const res = await callTool(client, "cohorra_hl_book_walls", { coin: "BTC" });
+  assert.equal("wallet_track_record" in res.structuredContent, false);
+  assert.equal("wallet_track_record" in res.structuredContent.walls[0], false);
+  assert.ok(!res.content[0].text.includes("wallet_track_record"));
+  assert.match(res.content[0].text, /^Hyperliquid standing walls for BTC: 1 wall\(s\) \(verification: live\)/);
+});
+
+test("all 4 MCP prompts remind agents to cite delay_hours and disclose 24h Free-tier delay", async () => {
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+  for (const spec of PROMPT_SPECS) {
+    const res = await handleJsonRpc(
+      {
+        jsonrpc: "2.0",
+        id: 50,
+        method: "prompts/get",
+        params: { name: spec.name, arguments: { coin: "BTC" } },
+      },
+      client,
+    );
+    const text = res.result.messages[0].content.text;
+    assert.match(text, /as_of/, `${spec.name} should mention as_of`);
+    assert.match(text, /delay_hours/, `${spec.name} should mention delay_hours`);
+    assert.match(text, /Free-tier responses are 24h delayed/i, `${spec.name} should mention Free-tier 24h delay`);
+  }
 });

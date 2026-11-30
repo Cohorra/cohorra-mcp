@@ -1,7 +1,7 @@
 // Semver comparison and non-blocking update-available notifications for @cohorra/mcp.
 // Zero external dependencies (Node stdlib only).
 
-export const PACKAGE_VERSION = "0.2.6";
+export const PACKAGE_VERSION = "0.2.7";
 export const NPM_LATEST_URL = "https://registry.npmjs.org/@cohorra/mcp/latest";
 
 const STRICT_SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;

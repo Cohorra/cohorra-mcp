@@ -14,11 +14,7 @@
       "distance_bp": 14.5,
       "age_s": 120,
       "hold_prob": 0.64,
-      "usual_hold_rate": 0.007,
-      "wallet_track_record": {
-        "reached_count": 210,
-        "held_rate": 0.72
-      }
+      "usual_hold_rate": 0.007
     }
   ],
   "verification": {

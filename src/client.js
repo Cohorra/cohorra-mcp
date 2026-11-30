@@ -232,11 +232,12 @@ export class CohorraClient {
     return this._getJson(`${this.apiUrl}/v1/data/scorecard`, this._apiHeaders({ allowKeyless: true }), 60_000);
   }
 
-  async fetchLevels(coin, hours) {
+  async fetchLevels(coin, hours, { asOf = "" } = {}) {
     if (this.mode === "fixtures") {
       return this._readFixture(`hl_levels_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin, hours: String(hours) });
+    if (asOf) qs.set("as_of", asOf);
     return this._getJson(`${this.apiUrl}/v1/data/hl/levels?${qs}`, this._apiHeaders({ allowKeyless: true }), 120_000);
   }
 
@@ -270,11 +271,12 @@ export class CohorraClient {
     return this._getJson(`${this.apiUrl}/v1/data/hl/funding-forecast?${qs}`, this._apiHeaders(), 60_000);
   }
 
-  async fetchPositioning(coin, hours) {
+  async fetchPositioning(coin, hours, { asOf = "" } = {}) {
     if (this.mode === "fixtures") {
       return this._readFixture(`hl_positioning_${coin.toLowerCase().replaceAll(":", "_")}.json`);
     }
     const qs = new URLSearchParams({ coin, hours: String(hours) });
+    if (asOf) qs.set("as_of", asOf);
     return this._getJson(`${this.apiUrl}/v1/data/hl/positioning?${qs}`, this._apiHeaders({ allowKeyless: true }), 120_000);
   }
 
