@@ -2,23 +2,30 @@
 
 import { createInterface } from "node:readline";
 import { CohorraApiError } from "./client.js";
-import { TOOL_SPECS, callTool } from "./tools.js";
+import { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 
 export const SERVER_INFO = {
   name: "cohorra-mcp",
-  version: "0.2.2",
+  version: "0.2.3",
 };
 
 export const PROTOCOL_VERSION = "2024-11-05";
 
 export const SERVER_INSTRUCTIONS =
-  "Cohorra Data API serves Hyperliquid node chain-state aggregates and calibrated market-microstructure models. " +
-  "Every output enforces a >=5 wallet privacy floor with zero wallet addresses. " +
-  "Call cohorra_scorecard first to inspect live rolling verification coverage, skill, and degradation status across all models. " +
-  "Free and keyless requests include a live BTC & ETH preview on forecast tools plus 24h-delayed levels and positioning across covered markets — " +
-  "always check as_of and NEVER combine 24h-delayed mark_px from levels/positioning with live preview prices in the same calculation. " +
-  "Rate limits: 15 req/min keyless, 20 req/min Free API key, 120 req/min Builder ($79/mo), 600 req/min Scale ($199/mo); identical recent calls are cached locally in-process (30-120s). " +
-  "cohorra_hl_wallet_groups is explicitly experimental (descriptive co-trading holdings only, no direction signal).";
+  "Cohorra Data API serves Hyperliquid node chain-state aggregates and calibrated market-microstructure models (>=5 wallet privacy floor, zero wallet addresses). " +
+  "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify model health before trusting outputs. " +
+  "(2) All 9 tools are read-only and idempotent — call independent tools in parallel: " +
+  "liquidation/squeeze risk -> cohorra_hl_levels + cohorra_hl_cascade; " +
+  "execution sizing -> cohorra_hl_order_cost + cohorra_hl_book_walls; " +
+  "funding carry -> cohorra_funding_forecast + cohorra_hl_positioning; " +
+  "price targets -> cohorra_range(target_price=...). " +
+  "(3) Pass hours=1 (default) on levels/positioning for latest snapshots to save ~80% context tokens; request hours>1 only for multi-hour trends. " +
+  "(4) EXACT COVERAGE (avoid 404s): levels/positioning=357 perps (incl. HIP-3); cascade=14 (BTC,ETH,SOL,HYPE,XRP,DOGE,ZEC,LINK,AAVE,XMR,NEAR,LIT,ARB,CASHCAT); " +
+  "funding_forecast=13 (AAVE,ARB,BTC,DOGE,ETH,HYPE,LINK,LIT,NEAR,SOL,XMR,XRP,ZEC); book_walls & order_cost=10 liquid crypto perps (AAVE,AVAX,BTC,DOGE,ETH,HYPE,LINK,SOL,SUI,XRP; no HIP-3); " +
+  "range=33 markets (9 crypto + 24 HIP-3); wallet_groups=~290+ (experimental, descriptive only, no direction signal). " +
+  "(5) DELAY & LIMITS: Free/keyless returns live scorecard plus 24h-delayed data across levels/positioning and 24h-delayed BTC & ETH previews on the 6 model tools; " +
+  "Builder ($79/mo, 120 req/min) and Scale ($199/mo, 600 req/min) return live <60s data. Always cite as_of and delay_hours. " +
+  "Identical recent calls are cached locally in-process (30-120s).";
 
 export async function handleJsonRpc(msg, client) {
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
@@ -48,11 +55,42 @@ export async function handleJsonRpc(msg, client) {
         protocolVersion: clientVersion,
         capabilities: {
           tools: { listChanged: false },
+          prompts: { listChanged: false },
         },
         serverInfo: SERVER_INFO,
         instructions: SERVER_INSTRUCTIONS,
       },
     };
+  }
+
+  if (msg.method === "prompts/list") {
+    return {
+      jsonrpc: "2.0",
+      id: msg.id,
+      result: { prompts: PROMPT_SPECS },
+    };
+  }
+
+  if (msg.method === "prompts/get") {
+    const promptName = msg.params?.name;
+    const args = msg.params?.arguments ?? {};
+    if (typeof promptName !== "string" || !promptName) {
+      return {
+        jsonrpc: "2.0",
+        id: msg.id,
+        error: { code: -32602, message: "prompts/get requires params.name" },
+      };
+    }
+    try {
+      const rendered = renderPrompt(promptName, args);
+      return { jsonrpc: "2.0", id: msg.id, result: rendered };
+    } catch (err) {
+      return {
+        jsonrpc: "2.0",
+        id: msg.id,
+        error: { code: -32602, message: err?.message ?? String(err) },
+      };
+    }
   }
 
   if (msg.method === "tools/list") {

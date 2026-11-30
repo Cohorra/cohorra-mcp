@@ -111,7 +111,7 @@ export class CohorraClient {
         method: "GET",
         headers: {
           accept: "application/json",
-          "user-agent": "cohorra-mcp/0.2.2",
+          "user-agent": "cohorra-mcp/0.2.3",
           ...headers,
         },
         signal: controller.signal,

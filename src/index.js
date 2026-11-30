@@ -1,5 +1,5 @@
 export { CohorraClient, CohorraApiError } from "./client.js";
-export { TOOL_SPECS, callTool } from "./tools.js";
+export { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 export { handleJsonRpc, serveStdio, SERVER_INFO, SERVER_INSTRUCTIONS, PROTOCOL_VERSION } from "./protocol.js";
 export {
   DEFAULT_API_URL,

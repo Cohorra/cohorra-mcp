@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   CohorraClient,
+  PROMPT_SPECS,
   SERVER_INSTRUCTIONS,
   TOOL_SPECS,
   callTool,
@@ -335,4 +336,52 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 9 to
     assert.equal(responses[i].result.isError, undefined);
     assert.ok(responses[i].result.structuredContent);
   }
+});
+
+test("all 9 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 3 built-in MCP prompts", async () => {
+  for (const spec of TOOL_SPECS) {
+    assert.equal(spec.annotations?.readOnlyHint, true, `${spec.name} readOnlyHint`);
+    assert.equal(spec.annotations?.destructiveHint, false, `${spec.name} destructiveHint`);
+    assert.equal(spec.annotations?.idempotentHint, true, `${spec.name} idempotentHint`);
+    assert.equal(spec.annotations?.openWorldHint, false, `${spec.name} openWorldHint`);
+  }
+  const levelsSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_levels");
+  const posSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_positioning");
+  assert.equal(levelsSpec.inputSchema.properties.hours.default, 1);
+  assert.equal(posSpec.inputSchema.properties.hours.default, 1);
+
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+  const defaultLevels = await callTool(client, "cohorra_hl_levels", { coin: "BTC" });
+  assert.equal(defaultLevels.structuredContent.hours_returned, 1);
+  const jsonPart = defaultLevels.content[0].text.split("\n\n")[1];
+  assert.ok(!jsonPart.includes("\n  "), "tool JSON payload should be compact without pretty indentation");
+
+  const init = await handleJsonRpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, client);
+  assert.deepEqual(init.result.capabilities.prompts, { listChanged: false });
+
+  const list = await handleJsonRpc({ jsonrpc: "2.0", id: 2, method: "prompts/list" }, client);
+  assert.equal(list.result.prompts.length, 3);
+  assert.deepEqual(
+    list.result.prompts.map((p) => p.name),
+    PROMPT_SPECS.map((p) => p.name),
+  );
+
+  const brief = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 3, method: "prompts/get", params: { name: "hl_risk_brief", arguments: { coin: "btc" } } },
+    client,
+  );
+  assert.match(brief.result.messages[0].content.text, /cohorra_hl_levels\(coin="BTC", hours=1\)/);
+  assert.match(brief.result.messages[0].content.text, /cohorra_hl_cascade\(coin="BTC"\)/);
+
+  const execCheck = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 4, method: "prompts/get", params: { name: "hl_execution_check", arguments: { coin: "eth", side: "buy" } } },
+    client,
+  );
+  assert.match(execCheck.result.messages[0].content.text, /side="buy"/);
+
+  const bad = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "does_not_exist" } },
+    client,
+  );
+  assert.equal(bad.error.code, -32602);
 });

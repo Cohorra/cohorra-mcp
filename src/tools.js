@@ -12,11 +12,19 @@ import {
   normalizeTimeframe,
 } from "./sanitize.js";
 
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
 export const TOOL_SPECS = [
   {
     name: "cohorra_scorecard",
     description:
-      "Public live rolling verification scorecard across all Cohorra Data API models (coverage, skill vs baselines, and automatic degradation status). Works keyless.",
+      "Public live rolling verification scorecard across all 6 Cohorra Data API model feeds (coverage, skill vs static baselines, and automatic circuit-breaker status). Call once per session before trusting model outputs. Works keyless (live).",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -26,21 +34,22 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_levels",
     description:
-      "Observed Hyperliquid whole-chain liquidation levels by distance band from mark price (>=5 wallets floor, aggregates only). Works keyless with 24h delay on Free tier or live with Builder/Scale API key.",
+      "Observed Hyperliquid whole-chain liquidation levels by distance band from mark price across 357 main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for the latest snapshot to minimize tokens; pass up to 24 (Free/Builder) or 96 (Scale) for hourly history. 24h delayed on Free/keyless; live (<60s) on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Hyperliquid perpetual symbol (e.g. BTC, ETH, SOL, HYPE, kPEPE, xyz:NVDA).",
+          description: "Hyperliquid perpetual symbol (357 main & HIP-3 perps, e.g. BTC, ETH, SOL, HYPE, kPEPE, xyz:NVDA).",
         },
         hours: {
           type: "integer",
           minimum: 1,
           maximum: 96,
-          default: 24,
-          description: "Hourly snapshots to include (1 to 96, default 24).",
+          default: 1,
+          description: "Hourly snapshots to include (1 to 96; default 1 for token-lean latest snapshot).",
         },
       },
       required: ["coin"],
@@ -49,14 +58,15 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_cascade",
     description:
-      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% price moves. Returns median (middle_usd), 10%-90% range (p10_usd, p90_usd), static map baseline (map_only_usd), and live forward scorecard.",
+      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (+33.3% closer live vs static maps). Covered (14 coins): BTC, ETH, SOL, HYPE, XRP, DOGE, ZEC, LINK, AAVE, XMR, NEAR, LIT, ARB, CASHCAT. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Hyperliquid perpetual symbol (e.g. BTC, ETH, SOL, HYPE).",
+          description: "Covered Hyperliquid perp (14 coins: BTC, ETH, SOL, HYPE, XRP, DOGE, ZEC, LINK, AAVE, XMR, NEAR, LIT, ARB, CASHCAT).",
         },
       },
       required: ["coin"],
@@ -65,14 +75,15 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_range",
     description:
-      "Calibrated price forecast fan (q10/q25/q50/q75/q90 across horizons), live empirical band coverage and skill vs realized volatility (withholding horizons without positive edge), and optional probability of finishing above or below a target_price.",
+      "Calibrated price forecast fan (q10/q25/q50/q75/q90 across horizons), live empirical band coverage, and optional target_price odds (returns honest <=10% / >=90% bounds in outer tails). Covered (33 markets: 9 crypto + 24 HIP-3). 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Base asset symbol (e.g. BTC, ETH, SOL).",
+          description: "Covered market symbol (33 markets: 9 crypto + 24 HIP-3, e.g. BTC, ETH, SOL, HYPE, xyz:NVDA).",
         },
         timeframe: {
           type: "string",
@@ -92,14 +103,15 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_funding_forecast",
     description:
-      "Probabilistic forecast for Hyperliquid funding settlements (k=3 and k=8 hourly settlements): q25/q50/q75 rates in bp per 8h and annualized %, sign-flip probability (p_flip), and held-out skill.",
+      "Probabilistic forecast for Hyperliquid hourly funding settlements (k=3h and k=8h): q25/q50/q75 in bp/8h and APR %, sign-flip probability (p_flip), and skill. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Hyperliquid perpetual base symbol (e.g. BTC, ETH, SOL).",
+          description: "Covered Hyperliquid perp (13 coins: AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC).",
         },
       },
       required: ["coin"],
@@ -108,21 +120,22 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_positioning",
     description:
-      "Aggregated Hyperliquid whole-chain market-wide positioning and crowding (>=5 wallets floor, aggregates only). Works keyless with 24h delay on Free tier or live with Builder/Scale API key.",
+      "Aggregated Hyperliquid whole-chain market-wide positioning and crowding across 357 main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for latest snapshot to save tokens; up to 24 (Free/Builder) or 96 (Scale) for hourly trend. 24h delayed on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Hyperliquid perpetual symbol (e.g. BTC, ETH, SOL, HYPE, kPEPE, xyz:NVDA).",
+          description: "Hyperliquid perpetual symbol (357 main & HIP-3 perps, e.g. BTC, ETH, SOL, HYPE, kPEPE, xyz:NVDA).",
         },
         hours: {
           type: "integer",
           minimum: 1,
           maximum: 96,
-          default: 24,
-          description: "Hourly snapshots to include (1 to 96, default 24).",
+          default: 1,
+          description: "Hourly snapshots to include (1 to 96; default 1 for token-lean latest snapshot).",
         },
       },
       required: ["coin"],
@@ -131,14 +144,15 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_book_walls",
     description:
-      "Standing Hyperliquid order-book walls across top liquid crypto perps with calibrated hold probability, anonymized track-record counts (zero wallet addresses), and rolling forward calibration verification.",
+      "Standing Hyperliquid order-book walls with calibrated hold probability, anonymized track record (zero addresses), and rolling calibration. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Liquid Hyperliquid crypto perp symbol (e.g. BTC, ETH, SOL, HYPE, XRP, DOGE, SUI, AVAX, LINK, AAVE).",
+          description: "Covered liquid HL crypto perp (10 coins: AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP).",
         },
       },
       required: ["coin"],
@@ -147,14 +161,15 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_order_cost",
     description:
-      "Precomputed Hyperliquid market-order cost ladders (buy/sell) across top liquid crypto perps (HIP-3 excluded) with book walk, calibrated impact quantiles, and 30s replenishment.",
+      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         coin: {
           type: "string",
-          description: "Liquid Hyperliquid crypto perp symbol (e.g. BTC, ETH, SOL, HYPE).",
+          description: "Covered liquid HL crypto perp (10 coins: AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP).",
         },
         side: {
           type: "string",
@@ -168,7 +183,8 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_wallet_groups",
     description:
-      "Experimental anonymized Hyperliquid co-trading wallet groups (>=5 wallets per group, zero wallet addresses): aggregate USD holdings, 24h change, and forced-liquidation levels. Descriptive only; no direction signal.",
+      "Experimental anonymized Hyperliquid co-trading wallet groups across ~290+ perps (>=5 wallets per group, zero addresses): aggregate USD holdings, 24h change, and forced-liquidation levels. Descriptive only; no direction signal. 24h-delayed preview on Free/keyless; live on Builder/Scale.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -181,6 +197,97 @@ export const TOOL_SPECS = [
     },
   },
 ];
+
+export const PROMPT_SPECS = [
+  {
+    name: "hl_risk_brief",
+    description: "Run an institutional Hyperliquid liquidation, cascade, positioning, and price-range risk brief for a perpetual market.",
+    arguments: [
+      { name: "coin", description: "Hyperliquid perpetual symbol (e.g. BTC, ETH, SOL, HYPE)", required: true },
+    ],
+  },
+  {
+    name: "hl_execution_check",
+    description: "Evaluate realistic market-order slippage ($50K-$5M), 30s replenishment, resting book-wall hold odds, and nearby liquidation bands before sizing execution.",
+    arguments: [
+      { name: "coin", description: "Covered liquid HL crypto perp (AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP)", required: true },
+      { name: "side", description: "Optional order side: buy or sell", required: false },
+    ],
+  },
+  {
+    name: "hl_funding_carry",
+    description: "Assess 3h and 8h Hyperliquid funding settlement distribution, sign-flip probability, crowding, and downside/upside cascade risk.",
+    arguments: [
+      { name: "coin", description: "Covered Hyperliquid perp (AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC)", required: true },
+    ],
+  },
+];
+
+export function renderPrompt(name, args = {}) {
+  if (name === "hl_risk_brief") {
+    const coin = normalizeCoin(args.coin);
+    return {
+      description: `Hyperliquid chain-state risk brief for ${coin}`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Build a concise, institutional Hyperliquid risk brief for ${coin}. ` +
+              `1) Call cohorra_scorecard first (skip if already checked in this session). ` +
+              `2) Call in parallel: cohorra_hl_levels(coin="${coin}", hours=1), cohorra_hl_cascade(coin="${coin}"), cohorra_hl_positioning(coin="${coin}", hours=1), and cohorra_range(coin="${coin}", timeframe="1h"). ` +
+              `3) Cite exact as_of timestamps and clearly state if any response is 24h-delayed on Free tier. Report near-mark <=2%/<=5% liquidation clusters, +/-1%/+/-2% calibrated cascade medians vs static maps, crowding split, and 1h-24h Range q10/q50/q90 bands.`,
+          },
+        },
+      ],
+    };
+  }
+  if (name === "hl_execution_check") {
+    const coin = normalizeCoin(args.coin);
+    const side = args.side ? String(args.side).trim().toLowerCase() : "";
+    if (side && side !== "buy" && side !== "sell") {
+      throw new Error("side must be buy or sell");
+    }
+    const sideArg = side ? `, side="${side}"` : "";
+    return {
+      description: `Hyperliquid execution & book-wall check for ${coin}`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Evaluate execution conditions on Hyperliquid for ${coin}${side ? ` (${side} side)` : ""}. ` +
+              `1) Call cohorra_scorecard first (skip if already checked). ` +
+              `2) Call in parallel: cohorra_hl_order_cost(coin="${coin}"${sideArg}), cohorra_hl_book_walls(coin="${coin}"), and cohorra_hl_levels(coin="${coin}", hours=1). ` +
+              `3) Compare naive L2 walk vs calibrated impact quantiles and 30s replenishment across $50K-$5M rungs, note any standing walls with high hold probability near mark, and flag any nearby liquidation cliff. Always cite as_of and delay_hours.`,
+          },
+        },
+      ],
+    };
+  }
+  if (name === "hl_funding_carry") {
+    const coin = normalizeCoin(args.coin);
+    return {
+      description: `Hyperliquid funding carry & flip risk check for ${coin}`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Assess Hyperliquid funding carry and sign-flip risk for ${coin}. ` +
+              `1) Call cohorra_scorecard first (skip if already checked). ` +
+              `2) Call in parallel: cohorra_funding_forecast(coin="${coin}"), cohorra_hl_positioning(coin="${coin}", hours=1), and cohorra_hl_cascade(coin="${coin}"). ` +
+              `3) Report current hourly settlement (bp/8h and APR %), k=3h and k=8h q25/q50/q75 and p_flip, long/short crowding, and whether +/-2% forced liquidations threaten the carry trade. Always cite as_of and delay_hours.`,
+          },
+        },
+      ],
+    };
+  }
+  throw new Error(`Unknown prompt: ${name}`);
+}
 
 function fmtUsd(v) {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
@@ -305,7 +412,7 @@ export async function callTool(client, name, args = {}) {
     }
     case "cohorra_hl_levels": {
       const coin = normalizeCoin(args.coin);
-      const hours = clampHours(args.hours, 24, 96);
+      const hours = clampHours(args.hours, 1, 96);
       raw = await client.fetchLevels(coin, hours);
       data = normalizeLevels(raw, { coin, hours });
       break;
@@ -337,7 +444,7 @@ export async function callTool(client, name, args = {}) {
     }
     case "cohorra_hl_positioning": {
       const coin = normalizeCoin(args.coin);
-      const hours = clampHours(args.hours, 24, 96);
+      const hours = clampHours(args.hours, 1, 96);
       raw = await client.fetchPositioning(coin, hours);
       data = normalizePositioning(raw, { coin, hours });
       break;
@@ -377,11 +484,11 @@ export async function callTool(client, name, args = {}) {
   }
 
   const delayBanner = data.delayed
-    ? `[DELAYED ${data.delay_hours ?? 24}h on ${data.tier ?? "free"} tier — historical snapshot; do not compare mark_px directly against live preview tools]\n`
+    ? `[DELAYED ${data.delay_hours ?? 24}h on ${data.tier ?? "free"} tier — historical snapshot; check as_of before comparing]\n`
     : "";
   const summary = `${delayBanner}${summarize(name, data)}`;
   return {
-    content: [{ type: "text", text: `${summary}\n\n${JSON.stringify(data, null, 2)}` }],
+    content: [{ type: "text", text: `${summary}\n\n${JSON.stringify(data)}` }],
     structuredContent: data,
   };
 }
