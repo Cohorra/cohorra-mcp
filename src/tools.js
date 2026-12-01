@@ -53,7 +53,7 @@ export const TOOL_SPECS = [
           minimum: 1,
           maximum: 96,
           default: 1,
-          description: "Hourly snapshots to include (1 to 96; default 1 for token-lean latest snapshot).",
+          description: "Hourly snapshots to include (1-24 on Free/Builder, 1-96 on Scale; default 1 for token-lean latest snapshot).",
         },
         as_of: {
           type: "string",
@@ -155,7 +155,7 @@ export const TOOL_SPECS = [
           minimum: 1,
           maximum: 96,
           default: 1,
-          description: "Hourly snapshots to include (1 to 96; default 1 for token-lean latest snapshot).",
+          description: "Hourly snapshots to include (1-24 on Free/Builder, 1-96 on Scale; default 1 for token-lean latest snapshot).",
         },
         as_of: {
           type: "string",
@@ -460,7 +460,7 @@ export function renderPrompt(name, args = {}) {
             text:
               `Run a cross-venue funding arbitrage and consensus scan focused on ${coin}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
-              `2) Call in parallel: cohorra_dex_funding(view="spreads", min_oi_usd=1000000, limit=15), cohorra_funding_forecast(coin="${coin}", venue="all", include_spreads=true), and cohorra_cex_context(coin="${coin}"). ` +
+              `2) Call in parallel: cohorra_dex_funding(coin="${coin}", view="spreads", min_oi_usd=1000000, limit=15) (Builder/Scale can omit coin to scan all markets), cohorra_funding_forecast(coin="${coin}", venue="all", include_spreads=true), and cohorra_cex_context(coin="${coin}"). ` +
               `3) Highlight the top liquid cross-DEX spreads (min leg OI >= $1M), compare HL vs Binance/OKX 8h forward funding spread compression & flip odds, and summarize OI share & spot-perp basis. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },

@@ -457,7 +457,7 @@ test("all 15 tools expose readOnly/idempotent annotations, lean hours=1 defaults
     { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "cross_venue_arb_scan", arguments: { coin: "sol" } } },
     client,
   );
-  assert.match(arbScan.result.messages[0].content.text, /cohorra_dex_funding\(view="spreads"/);
+  assert.match(arbScan.result.messages[0].content.text, /cohorra_dex_funding\(coin="SOL", view="spreads"/);
   assert.match(arbScan.result.messages[0].content.text, /cohorra_funding_forecast\(coin="SOL", venue="all", include_spreads=true\)/);
   assert.match(arbScan.result.messages[0].content.text, /cohorra_cex_context\(coin="SOL"\)/);
 
