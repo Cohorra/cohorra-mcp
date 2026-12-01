@@ -161,7 +161,16 @@ test("all 15 tools execute cleanly in fixtures mode with live Edge wire shapes",
   const walls = await callTool(client, "cohorra_hl_book_walls", { coin: "BTC" });
   assert.equal(walls.structuredContent.product, "cohorra_book_walls");
   assert.equal(walls.structuredContent.walls.length, 1);
-  assert.equal("wallet_track_record" in walls.structuredContent.walls[0], false);
+  assert.deepEqual(Object.keys(walls.structuredContent.walls[0]).sort(), [
+    "age_s",
+    "coin",
+    "distance_bp",
+    "hold_prob",
+    "price",
+    "side",
+    "size_usd",
+    "usual_hold_rate",
+  ]);
 
   const cost = await callTool(client, "cohorra_hl_order_cost", { coin: "BTC" });
   assert.equal(cost.structuredContent.product, "cohorra_order_cost");
@@ -936,7 +945,7 @@ test("normalizeFundingForecast preserves last_settled_spreads and stale_words an
   assert.equal(hlOnly.horizons.length, 1);
 });
 
-test("cohorra_hl_book_walls strips wallet_track_record in depth, formats cleanly, and avoids track-record copy", async () => {
+test("cohorra_hl_book_walls strictly allowlists public fields, strips unlisted keys, and formats cleanly", async () => {
   const wallsSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_book_walls");
   assert.doesNotMatch(wallsSpec.description, /track record/i);
   assert.match(wallsSpec.description, /calibrated hold probability and rolling forward verification/i);
@@ -947,27 +956,53 @@ test("cohorra_hl_book_walls strips wallet_track_record in depth, formats cleanly
     coin: "BTC",
     state: "live",
     as_of_ms: 1795985200000,
-    wallet_track_record: { leaked: true },
+    usual_hold_rate: 0.007,
+    read_at_ms: 1795985205000,
+    internal_debug_meta: { leaked: true },
     walls: [
       {
         coin: "BTC",
         side: "bid",
         price: 60120,
         size_usd: 550000,
+        distance_bp: 14.5,
+        age_s: 120,
         hold_prob: 0.64,
         usual_hold_rate: 0.007,
-        wallet_track_record: { reached_count: 210, held_rate: 0.72 },
+        internal_debug_meta: { reached_count: 210, held_rate: 0.72 },
+        extra_nested_blob: { secret: "drop_me" },
       },
     ],
-    verification: { status: "live" },
+    verification: {
+      status: "live",
+      scope: "crypto_perps",
+      as_of_ms: 1795985000000,
+      graded_at_ms: 1795985100000,
+      unlisted_ver_key: { drop: true },
+      last_7d: {
+        n_touched: 240,
+        n_held: 5,
+        actual_hold_rate: 0.02,
+        brier: 0.0049,
+        bss: 0.41,
+        unlisted_metric: 99,
+      },
+    },
   };
 
   const normalized = normalizeBookWalls(leakyPayload);
-  assert.equal("wallet_track_record" in normalized, false);
-  assert.equal("wallet_track_record" in normalized.walls[0], false);
+  assert.equal("internal_debug_meta" in normalized, false);
+  assert.equal("internal_debug_meta" in normalized.walls[0], false);
+  assert.equal("extra_nested_blob" in normalized.walls[0], false);
+  assert.equal("unlisted_ver_key" in normalized.verification, false);
+  assert.equal("unlisted_metric" in normalized.verification.last_7d, false);
   assert.equal(normalized.walls[0].hold_prob, 0.64);
+  assert.equal(normalized.walls[0].distance_bp, 14.5);
+  assert.equal(normalized.verification.last_7d.bss, 0.41);
+  assert.equal(normalized.read_at_ms, 1795985205000);
   // Input object must not be mutated.
-  assert.ok(leakyPayload.walls[0].wallet_track_record);
+  assert.ok(leakyPayload.walls[0].internal_debug_meta);
+  assert.ok(leakyPayload.verification.unlisted_ver_key);
 
   const client = new CohorraClient({
     mode: "api",
@@ -978,9 +1013,12 @@ test("cohorra_hl_book_walls strips wallet_track_record in depth, formats cleanly
   });
 
   const res = await callTool(client, "cohorra_hl_book_walls", { coin: "BTC" });
-  assert.equal("wallet_track_record" in res.structuredContent, false);
-  assert.equal("wallet_track_record" in res.structuredContent.walls[0], false);
-  assert.ok(!res.content[0].text.includes("wallet_track_record"));
+  assert.equal("internal_debug_meta" in res.structuredContent, false);
+  assert.equal("internal_debug_meta" in res.structuredContent.walls[0], false);
+  assert.equal("extra_nested_blob" in res.structuredContent.walls[0], false);
+  assert.equal("unlisted_ver_key" in res.structuredContent.verification, false);
+  assert.ok(!res.content[0].text.includes("internal_debug_meta"));
+  assert.ok(!res.content[0].text.includes("extra_nested_blob"));
   assert.match(res.content[0].text, /^Hyperliquid standing walls for BTC: 1 wall\(s\) \(verification: live\)/);
 });
 
@@ -1003,7 +1041,7 @@ test("all 4 MCP prompts remind agents to cite delay_hours and disclose 24h Free-
   }
 });
 
-test("packaged fixtures and README contain zero banned internal grading/model strings", async () => {
+test("packaged fixtures, src, and README contain zero banned internal grading/model strings", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
   const banned = [
@@ -1012,7 +1050,6 @@ test("packaged fixtures and README contain zero banned internal grading/model st
     "MAE floor",
     "point_off",
     "flip_off",
-    "wallet_track_record",
     "Chronos",
     "Kronos",
     "LightGBM",
@@ -1020,9 +1057,11 @@ test("packaged fixtures and README contain zero banned internal grading/model st
     "conformal",
     "RD34",
   ];
+  const srcDir = path.join(PKG_ROOT, "src");
   const files = [
     path.join(PKG_ROOT, "README.md"),
     ...fs.readdirSync(FIXTURES_DIR).map((f) => path.join(FIXTURES_DIR, f)),
+    ...fs.readdirSync(srcDir).map((f) => path.join(srcDir, f)),
   ];
   for (const fp of files) {
     const body = fs.readFileSync(fp, "utf8");
@@ -1031,5 +1070,7 @@ test("packaged fixtures and README contain zero banned internal grading/model st
     }
   }
   const readme = fs.readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
-  assert.doesNotMatch(readme, /Builder\s*\([^)]*commercial/i);
+  assert.match(readme, /Builder\s*\(`\$79\/mo`, personal non-commercial license\)/i);
+  assert.match(readme, /Scale\s*\(`\$199\/mo`, commercial license\)/i);
+  assert.doesNotMatch(readme, /Builder\s*\([^)]*(?<!non-)commercial/i);
 });

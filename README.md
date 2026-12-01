@@ -10,7 +10,7 @@ Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installe
 npx -y @cohorra/mcp@latest init
 ```
 
-- Press **Enter** for keyless Free access — includes **24h-delayed whole-chain levels & positioning** (all 357 perps), a **24h-delayed `BTC` & `ETH` preview** across all 12 forecast, options, execution, regime, and cross-venue tools, and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://cohorra.com/data for live real-time (`<60s`) Builder (`$79/mo`, personal license) or Scale (`$199/mo`, commercial license) coverage.
+- Press **Enter** for keyless Free access — includes **24h-delayed whole-chain levels & positioning** (all 357 perps), a **24h-delayed `BTC` & `ETH` preview** across all 12 forecast, options, execution, regime, and cross-venue tools, and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://cohorra.com/data for live real-time (`<60s`) **Builder (`$79/mo`, personal non-commercial license)** or **Scale (`$199/mo`, commercial license)** coverage.
 - Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
 - Auto-detects and configures **Claude Desktop** (`npx -y @cohorra/mcp@latest` so restarts auto-update to new releases), **Claude Code**, **Cursor**, **`omp`**, and **Codex** (direct hosted HTTP MCP for instant updates), backing up every modified file first and setting `0600` permissions on Unix.
 - Runs a live connection check right after writing config.
@@ -41,6 +41,8 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 | `cohorra_hl_book_walls` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. |
 | `cohorra_hl_order_cost` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Precomputed market-order cost ladders (`$50K–$5M`, buy/sell, HIP-3 excluded) + 30s replenishment |
 | `cohorra_hl_wallet_groups` | ~290+ HL perps (`experimental`) | 24h delayed preview | Live (`<60s`) | Live (`<60s`) | Anonymized co-trading cohorts (`>=5` wallets, zero addresses); descriptive only |
+
+**Data License:** **Builder (`$79/mo`)** is licensed for **personal, non-commercial use only**; **Scale (`$199/mo`)** includes a **commercial license**. Full plan details at https://cohorra.com/data and API terms at https://cohorra.com/legal/terms.
 
 ## Configuration
 

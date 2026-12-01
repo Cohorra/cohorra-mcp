@@ -407,24 +407,113 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
   };
 }
 
-function stripFieldDeep(val, keyToStrip) {
-  if (Array.isArray(val)) {
-    return val.map((item) => stripFieldDeep(item, keyToStrip));
-  }
-  if (val && typeof val === "object") {
-    const out = {};
-    for (const [k, v] of Object.entries(val)) {
-      if (k === keyToStrip) continue;
-      out[k] = stripFieldDeep(v, keyToStrip);
+const BOOK_WALL_TOP_KEYS = [
+  "product",
+  "venue",
+  "coin",
+  "state",
+  "as_of",
+  "as_of_ms",
+  "usual_hold_rate",
+  "note",
+  "read_at_ms",
+  "tier",
+  "delayed",
+  "delay_hours",
+  "preview_scope",
+];
+
+const BOOK_WALL_ITEM_KEYS = [
+  "coin",
+  "side",
+  "price",
+  "size_usd",
+  "distance_bp",
+  "age_s",
+  "hold_prob",
+  "usual_hold_rate",
+];
+
+const BOOK_WALL_VERIFICATION_KEYS = [
+  "status",
+  "stale",
+  "note",
+  "scope",
+  "as_of_ms",
+  "graded_at_ms",
+];
+
+const BOOK_WALL_VERIFICATION_BUCKET_KEYS = [
+  "n_touched",
+  "n_held",
+  "actual_hold_rate",
+  "brier",
+  "bss",
+];
+
+function isPrimitiveOrNull(v) {
+  return v === null || typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+}
+
+function pickAllowedPrimitives(obj, allowedKeys) {
+  const out = {};
+  for (const k of allowedKeys) {
+    if (Object.hasOwn(obj, k) && isPrimitiveOrNull(obj[k])) {
+      out[k] = obj[k];
     }
-    return out;
   }
-  return val;
+  return out;
+}
+
+function sanitizeBookWallsVerificationBucket(rawBucket) {
+  if (rawBucket === null) return null;
+  if (!rawBucket || typeof rawBucket !== "object" || Array.isArray(rawBucket)) return undefined;
+  return pickAllowedPrimitives(rawBucket, BOOK_WALL_VERIFICATION_BUCKET_KEYS);
+}
+
+function sanitizeBookWallsVerification(rawVer) {
+  if (rawVer === null) return null;
+  if (!rawVer || typeof rawVer !== "object" || Array.isArray(rawVer)) return undefined;
+  const out = pickAllowedPrimitives(rawVer, BOOK_WALL_VERIFICATION_KEYS);
+  if (Object.hasOwn(rawVer, "last_7d")) {
+    const bucket = sanitizeBookWallsVerificationBucket(rawVer.last_7d);
+    if (bucket !== undefined) out.last_7d = bucket;
+  }
+  if (Object.hasOwn(rawVer, "all_time")) {
+    const bucket = sanitizeBookWallsVerificationBucket(rawVer.all_time);
+    if (bucket !== undefined) out.all_time = bucket;
+  }
+  if (rawVer.by_group && typeof rawVer.by_group === "object" && !Array.isArray(rawVer.by_group)) {
+    const cryptoGroup = rawVer.by_group.crypto;
+    if (cryptoGroup && typeof cryptoGroup === "object" && !Array.isArray(cryptoGroup)) {
+      const cleanCrypto = {};
+      if (Object.hasOwn(cryptoGroup, "last_7d")) {
+        const bucket = sanitizeBookWallsVerificationBucket(cryptoGroup.last_7d);
+        if (bucket !== undefined) cleanCrypto.last_7d = bucket;
+      }
+      if (Object.hasOwn(cryptoGroup, "all_time")) {
+        const bucket = sanitizeBookWallsVerificationBucket(cryptoGroup.all_time);
+        if (bucket !== undefined) cleanCrypto.all_time = bucket;
+      }
+      out.by_group = { crypto: cleanCrypto };
+    }
+  }
+  return out;
 }
 
 export function normalizeBookWalls(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  return stripFieldDeep(raw, "wallet_track_record");
+  const out = pickAllowedPrimitives(raw, BOOK_WALL_TOP_KEYS);
+  if (Array.isArray(raw.walls)) {
+    out.walls = raw.walls
+      .filter((w) => w && typeof w === "object" && !Array.isArray(w))
+      .map((w) => pickAllowedPrimitives(w, BOOK_WALL_ITEM_KEYS));
+  }
+  if (Object.hasOwn(raw, "verification")) {
+    const ver = sanitizeBookWallsVerification(raw.verification);
+    if (ver !== undefined) out.verification = ver;
+  }
+  return out;
 }
 
 export function normalizePositioning(raw, { coin, hours }) {
