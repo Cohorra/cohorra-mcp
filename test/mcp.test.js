@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
   CohorraApiError,
   CohorraClient,
+  InvalidArgumentsError,
+  MAX_STDIO_LINE_BYTES,
   PROMPT_SPECS,
   SERVER_INSTRUCTIONS,
+  SUPPORTED_PROTOCOL_VERSIONS,
   TOOL_SPECS,
   callTool,
   handleJsonRpc,
@@ -21,6 +26,7 @@ import {
   normalizeLevels,
   normalizeRange,
   priceChanceFromQuantiles,
+  serveStdio,
 } from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -728,13 +734,21 @@ test("formatters render em-dash or omit tags on null percentages (never 0.0%) an
   assert.match(cex.content[0].text, /crowd long —/);
   assert.doesNotMatch(cex.content[0].text, /0\.0%/);
 
-  // Empty-body HTTP 200 (raw === null) must not crash pass-through tools.
-  const emptyScorecard = await callTool(client, "cohorra_scorecard", {});
+  // Empty-body HTTP 200 throws 502 invalid_response instead of silently coercing to empty data (K5).
+  await assert.rejects(
+    () => callTool(client, "cohorra_scorecard", {}),
+    (err) => err instanceof CohorraApiError && err.status === 502 && err.code === "invalid_response",
+  );
+  await assert.rejects(
+    () => callTool(client, "cohorra_dex_funding", { coin: "BTC" }),
+    (err) => err instanceof CohorraApiError && err.status === 502 && err.code === "invalid_response",
+  );
+
+  // Pass-through tools still safely guard raw === null if a custom client stub returns null.
+  const nullStubClient = { fetchScorecard: async () => null };
+  const emptyScorecard = await callTool(nullStubClient, "cohorra_scorecard", {});
   assert.deepEqual(emptyScorecard.structuredContent, {});
   assert.match(emptyScorecard.content[0].text, /status: unknown/);
-
-  const emptyDex = await callTool(client, "cohorra_dex_funding", { coin: "BTC" });
-  assert.deepEqual(emptyDex.structuredContent, {});
 });
 
 test("as_of is declared in schema, forwarded on levels/positioning, separated in cache keys, and validated", async () => {
@@ -1245,11 +1259,29 @@ test("fixtures mode rejects missing non-BTC coins with honest 404 fixture_not_fo
   assert.equal(cascadeEth.structuredContent.available, true);
   assert.equal(cascadeEth.structuredContent.coin, "ETH");
 
-  const cascadeDoge = await callTool(client, "cohorra_hl_cascade", { coin: "DOGE" });
-  assert.equal(cascadeDoge.structuredContent.available, false);
+  // Unbundled coins on hl_cascade and hl_wallet_groups MUST refuse with 404 fixture_not_found (K8).
+  for (const [toolName, args] of [
+    ["cohorra_hl_cascade", { coin: "DOGE" }],
+    ["cohorra_hl_cascade", { coin: "SOL" }],
+    ["cohorra_hl_wallet_groups", { coin: "ETH" }],
+    ["cohorra_hl_wallet_groups", { coin: "SOL" }],
+  ]) {
+    await assert.rejects(
+      () => callTool(client, toolName, args),
+      (err) => {
+        assert.ok(err instanceof CohorraApiError, `${toolName} should throw CohorraApiError`);
+        assert.equal(err.status, 404, `${toolName} should return 404`);
+        assert.equal(err.code, "fixture_not_found", `${toolName} should use fixture_not_found`);
+        return true;
+      },
+    );
+  }
 
   const groups = await callTool(client, "cohorra_hl_wallet_groups", {});
   assert.equal(groups.structuredContent.status, "experimental");
+
+  const groupsBtc = await callTool(client, "cohorra_hl_wallet_groups", { coin: "BTC" });
+  assert.equal(groupsBtc.structuredContent.status, "experimental");
 
   // When a per-coin fixture file exists in a custom fixtures directory, it is resolved cleanly.
   const customDir = mkdtempSync(path.join(os.tmpdir(), "cohorra-mcp-fixtures-"));
@@ -1272,4 +1304,378 @@ test("fixtures mode rejects missing non-BTC coins with honest 404 fixture_not_fo
   } finally {
     rmSync(customDir, { recursive: true, force: true });
   }
+});
+
+test("K1: abort timer stays active across body read when server sends 200 headers then stalls", async () => {
+  const openSockets = new Set();
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.write('{"partial":');
+    // Intentionally never end the response body.
+  });
+  server.on("connection", (sock) => {
+    openSockets.add(sock);
+    sock.on("close", () => openSockets.delete(sock));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  try {
+    const client = new CohorraClient({
+      mode: "api",
+      apiUrl: `http://127.0.0.1:${port}`,
+      timeoutMs: 120,
+      cacheEnabled: false,
+      checkUpdates: false,
+    });
+    const t0 = Date.now();
+    await assert.rejects(
+      () => client.fetchScorecard(),
+      (err) => {
+        assert.ok(err instanceof CohorraApiError);
+        assert.equal(err.code, "network_error");
+        assert.match(err.message, /timed out after 120ms/i);
+        return true;
+      },
+    );
+    const elapsed = Date.now() - t0;
+    assert.ok(elapsed >= 80 && elapsed < 2000, `expected timeout near 120ms, got ${elapsed}ms`);
+  } finally {
+    for (const sock of openSockets) sock.destroy();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("K5: HTTP 200 non-JSON and empty bodies raise 502 invalid_response instead of false unavailable", async () => {
+  const mockFetch = async (url) => {
+    if (url.includes("HTML")) {
+      return new Response("<html><body>upstream proxy ok</body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    }
+    return new Response("   ", { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: mockFetch,
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  const htmlRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 501, method: "tools/call", params: { name: "cohorra_funding_forecast", arguments: { coin: "HTML" } } },
+    client,
+  );
+  assert.equal(htmlRpc.result.isError, true);
+  const htmlErr = JSON.parse(htmlRpc.result.content[0].text);
+  assert.equal(htmlErr.error, "invalid_response");
+  assert.equal(htmlErr.status, 502);
+  assert.match(htmlErr.message, /non-JSON/i);
+
+  const emptyRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 502, method: "tools/call", params: { name: "cohorra_scorecard", arguments: {} } },
+    client,
+  );
+  assert.equal(emptyRpc.result.isError, true);
+  const emptyErr = JSON.parse(emptyRpc.result.content[0].text);
+  assert.equal(emptyErr.error, "invalid_response");
+  assert.equal(emptyErr.status, 502);
+  assert.match(emptyErr.message, /empty response body/i);
+});
+
+test("K2: typed InvalidArgumentsError maps to invalid_arguments while unexpected errors map to internal_error", async () => {
+  assert.throws(() => normalizeCoin("bad/coin"), (err) => err instanceof InvalidArgumentsError);
+
+  const crashingClient = {
+    fetchScorecard: async () => {
+      throw new TypeError("Cannot read properties of undefined (reading 'boom')");
+    },
+    fetchLevels: async () => ({ coin: "BTC", state: "ok", hours: [] }),
+  };
+
+  // Validation error -> invalid_arguments
+  const badArgRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 201, method: "tools/call", params: { name: "cohorra_hl_levels", arguments: { coin: "bad/coin" } } },
+    crashingClient,
+  );
+  assert.equal(badArgRpc.result.isError, true);
+  const badArgBody = JSON.parse(badArgRpc.result.content[0].text);
+  assert.equal(badArgBody.error, "invalid_arguments");
+
+  // Unexpected runtime bug -> internal_error (NEVER invalid_arguments!)
+  const internalRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 202, method: "tools/call", params: { name: "cohorra_scorecard", arguments: {} } },
+    crashingClient,
+  );
+  assert.equal(internalRpc.result.isError, true);
+  const internalBody = JSON.parse(internalRpc.result.content[0].text);
+  assert.equal(internalBody.error, "internal_error");
+  assert.match(internalBody.message, /Cannot read properties of undefined/);
+});
+
+test("K3: CohorraApiError forwards upgrade_url, required, state, and updated 30/60 req/min rate-limit copy", async () => {
+  const mockFetch = async (url) => {
+    if (url.includes("UPGRADE")) {
+      return new Response(
+        JSON.stringify({
+          error: "forbidden",
+          words: "Builder tier required for live non-BTC/ETH access.",
+          required: "builder",
+          upgrade_url: "https://suite.cohorra.com/data/keys",
+        }),
+        { status: 403, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("WARM")) {
+      return new Response(
+        JSON.stringify({
+          error: "warming_delayed_preview",
+          words: "24h delayed preview is still warming up.",
+          state: "warming_delayed_preview",
+        }),
+        { status: 503, headers: { "content-type": "application/json", "retry-after": "300" } },
+      );
+    }
+    return new Response(JSON.stringify({ error: "rate", words: "Rate limit exceeded" }), {
+      status: 429,
+      headers: { "content-type": "application/json", "retry-after": "15" },
+    });
+  };
+
+  const keylessClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: mockFetch,
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  const upg = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 301, method: "tools/call", params: { name: "cohorra_hl_cascade", arguments: { coin: "UPGRADE" } } },
+    keylessClient,
+  );
+  const upgBody = JSON.parse(upg.result.content[0].text);
+  assert.equal(upgBody.error, "forbidden");
+  assert.equal(upgBody.status, 403);
+  assert.equal(upgBody.required, "builder");
+  assert.equal(upgBody.upgrade_url, "https://suite.cohorra.com/data/keys");
+
+  const warm = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 302, method: "tools/call", params: { name: "cohorra_hl_cascade", arguments: { coin: "WARM" } } },
+    keylessClient,
+  );
+  const warmBody = JSON.parse(warm.result.content[0].text);
+  assert.equal(warmBody.error, "warming_delayed_preview");
+  assert.equal(warmBody.status, 503);
+  assert.equal(warmBody.state, "warming_delayed_preview");
+  assert.equal(warmBody.retry_after_s, 300);
+
+  const rl = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 303, method: "tools/call", params: { name: "cohorra_hl_cascade", arguments: { coin: "LIMIT" } } },
+    keylessClient,
+  );
+  const rlBody = JSON.parse(rl.result.content[0].text);
+  assert.equal(rlBody.error, "rate_limited");
+  assert.match(rlBody.hint, /30 req\/min keyless \/ 60 req\/min Free key/);
+  assert.doesNotMatch(rlBody.hint, /15 req\/min/);
+  assert.doesNotMatch(rlBody.hint, /Free 20/);
+});
+
+test("K4: normalizeCascade preserves validated_moves_pct & flags unvalidated moves; normalizeFundingForecast preserves stale:null & honest available", async () => {
+  const cascadeRaw = {
+    coins: [
+      {
+        coin: "BTC",
+        horizon_min: 30,
+        from_price: 65000,
+        validated_moves_pct: [1, 2],
+        moves: [
+          { move_pct: 1, side: "shorts", middle_usd: 5000000, p10_usd: 2000000, p90_usd: 8000000, map_usd: 1000000 },
+          { move_pct: -2, side: "longs", middle_usd: 20000000, p10_usd: 15000000, p90_usd: 25000000, map_usd: 14000000 },
+          { move_pct: 5, side: "shorts", middle_usd: 90000000, p10_usd: 40000000, p90_usd: 120000000, map_usd: 60000000 },
+        ],
+      },
+    ],
+  };
+  const norm = normalizeCascade(cascadeRaw, { coin: "BTC" });
+  assert.deepEqual(norm.validated_moves_pct, [1, 2]);
+  assert.deepEqual(norm.unvalidated_moves_pct, [5]);
+  assert.equal(norm.moves[0].validated, true);
+  assert.equal(norm.moves[1].validated, true);
+  assert.equal(norm.moves[2].validated, false);
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () => new Response(JSON.stringify(cascadeRaw), { status: 200 }),
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  const cascadeRes = await callTool(client, "cohorra_hl_cascade", { coin: "BTC" });
+  assert.deepEqual(cascadeRes.structuredContent.validated_moves_pct, [1, 2]);
+  assert.match(cascadeRes.content[0].text, /\+5% \(shorts\).*\[UNVALIDATED — outside validated_moves_pct\]/);
+  assert.match(cascadeRes.content[0].text, /Warning: unvalidated move\(s\) \(\+5%\)/);
+
+  // Funding forecast: stale: null stays null on both multi-venue and HL-only paths.
+  const ffNullStale = normalizeFundingForecast(
+    {
+      coin: "BTC",
+      issued_at: "2026-12-01T12:00:00Z",
+      stale: null,
+      venues: [{ venue: "hyperliquid", interval_h: 1, last_rate: 1.0, horizons: [] }],
+    },
+    { coin: "BTC", venue: "hyperliquid", includeSpreads: false },
+  );
+  assert.equal(ffNullStale.stale, null);
+  assert.equal(ffNullStale.available, true);
+
+  const ffAllNullStale = normalizeFundingForecast(
+    {
+      coin: "BTC",
+      issued_at: "2026-12-01T12:00:00Z",
+      stale: null,
+      venues: [{ venue: "binance", interval_h: 8, last_rate: 0.4, horizons: [] }],
+    },
+    { coin: "BTC", venue: "all" },
+  );
+  assert.equal(ffAllNullStale.stale, null);
+  assert.equal(ffAllNullStale.available, true);
+
+  // Empty / malformed funding payload MUST NOT default available to true.
+  const ffEmpty = normalizeFundingForecast({}, { coin: "BTC", venue: "all" });
+  assert.equal(ffEmpty.available, false);
+  assert.equal(ffEmpty.stale, null);
+
+  const ffMalformed = normalizeFundingForecast({ raw: "garbage" }, { coin: "BTC", venue: "binance" });
+  assert.equal(ffMalformed.available, false);
+});
+
+test("K6: cohorra_hl_wallet_groups supports optional limit (1-100), forwards query param, and validates bounds", async () => {
+  const spec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_wallet_groups");
+  assert.equal(spec.inputSchema.properties.limit.type, "integer");
+  assert.equal(spec.inputSchema.properties.limit.minimum, 1);
+  assert.equal(spec.inputSchema.properties.limit.maximum, 100);
+
+  const seenUrls = [];
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async (url) => {
+      seenUrls.push(url);
+      return new Response(
+        JSON.stringify({ product: "cohorra_wallet_groups", status: "experimental", groups: [{ group_id: "G1" }] }),
+        { status: 200 },
+      );
+    },
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  await callTool(client, "cohorra_hl_wallet_groups", { coin: "btc", limit: 5 });
+  assert.equal(seenUrls[0], "https://edge.cohorra.com/v1/data/hl/wallet-groups?coin=BTC&limit=5");
+
+  await callTool(client, "cohorra_hl_wallet_groups", { limit: 10 });
+  assert.equal(seenUrls[1], "https://edge.cohorra.com/v1/data/hl/wallet-groups?limit=10");
+
+  for (const badLimit of [0, -1, 101, 2.5, "abc", true, ""]) {
+    await assert.rejects(
+      () => callTool(client, "cohorra_hl_wallet_groups", { limit: badLimit }),
+      (err) => err instanceof InvalidArgumentsError && /limit must be an integer between 1 and 100/.test(err.message),
+    );
+  }
+});
+
+test("K7: protocolVersion negotiation, zero replies for any id-less notification, and capped stdio line reader", async () => {
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+
+  assert.deepEqual(SUPPORTED_PROTOCOL_VERSIONS, ["2025-06-18", "2025-03-26", "2024-11-05"]);
+
+  for (const v of SUPPORTED_PROTOCOL_VERSIONS) {
+    const r = await handleJsonRpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: v } }, client);
+    assert.equal(r.result.protocolVersion, v);
+  }
+  const fallback = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2099-99-99" } },
+    client,
+  );
+  assert.equal(fallback.result.protocolVersion, "2025-03-26");
+  const omitted = await handleJsonRpc({ jsonrpc: "2.0", id: 3, method: "initialize", params: {} }, client);
+  assert.equal(omitted.result.protocolVersion, "2025-03-26");
+
+  // ANY JSON-RPC message without id MUST return null (never emit a reply).
+  const idlessMessages = [
+    { jsonrpc: "2.0", method: "initialize", params: { protocolVersion: "2025-03-26" } },
+    { jsonrpc: "2.0", method: "tools/list" },
+    { jsonrpc: "2.0", method: "tools/call", params: { name: "cohorra_scorecard", arguments: {} } },
+    { jsonrpc: "2.0", method: "prompts/list" },
+    { jsonrpc: "2.0", method: "prompts/get", params: { name: "hl_risk_brief", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", method: "ping" },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    { jsonrpc: "2.0", method: "unknown/method" },
+  ];
+  for (const msg of idlessMessages) {
+    const res = await handleJsonRpc(msg, client);
+    assert.equal(res, null, `notification ${msg.method} without id must emit no reply`);
+  }
+
+  // serveStdio: 0 output for id-less notifications + rejects oversized lines > MAX_STDIO_LINE_BYTES and recovers.
+  const input = new PassThrough();
+  const written = [];
+  const output = { write: (s) => written.push(String(s)) };
+  serveStdio(client, { input, output });
+
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", method: "tools/list" })}\n`);
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", method: "initialize", params: {} })}\n`);
+  // Oversized line split across chunks (> 256 KiB)
+  const oversizedHalf = "x".repeat(Math.floor(MAX_STDIO_LINE_BYTES / 2) + 1024);
+  input.write(`{"jsonrpc":"2.0","id":99,"method":"ping","pad":"${oversizedHalf}`);
+  input.write(`${oversizedHalf}"}\n`);
+  // Subsequent valid request MUST still succeed after dropping oversized line.
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 77, method: "ping" })}\n`);
+  input.end();
+
+  await new Promise((r) => setTimeout(r, 30));
+  const replies = written.join("").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(replies.length, 2);
+  assert.equal(replies[0].id, null);
+  assert.equal(replies[0].error.code, -32600);
+  assert.match(replies[0].error.message, /exceeds maximum line size/);
+  assert.deepEqual(replies[1], { jsonrpc: "2.0", id: 77, result: {} });
+});
+
+test("K8 & K9: fixtures mark state:'fixture' + sample_fixture:true (never state:'live') and README aligns cadences/limits/links", async () => {
+  const sixFixtures = [
+    "hl_book_walls_btc.json",
+    "hl_order_cost_btc.json",
+    "hl_fill_forecast_btc.json",
+    "hl_flow_regime_btc.json",
+    "options_regime_btc.json",
+    "regime_state_btc.json",
+  ];
+  for (const fname of sixFixtures) {
+    const rawText = readFileSync(path.join(FIXTURES_DIR, fname), "utf8");
+    const doc = JSON.parse(rawText);
+    assert.equal(doc.state, "fixture", `${fname} state must be fixture`);
+    assert.equal(doc.sample_fixture, true, `${fname} sample_fixture must be true`);
+    assert.doesNotMatch(rawText, /"state"\s*:\s*"live"/, `${fname} must not contain state:"live"`);
+  }
+
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+  const walls = await callTool(client, "cohorra_hl_book_walls", { coin: "BTC" });
+  assert.equal(walls.structuredContent.state, "fixture");
+  assert.equal(walls.structuredContent.sample_fixture, true);
+  assert.match(walls.content[0].text, /^\[FIXTURE — offline sample data, not live Cohorra API\]/);
+
+  const readme = readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
+  assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys/);
+  assert.doesNotMatch(readme, /API key from https:\/\/cohorra\.com\/data(?!\/)/);
+  assert.match(readme, /30\/min keyless/);
+  assert.match(readme, /60\/min Free key/);
+  assert.match(readme, /warming_delayed_preview/);
+  assert.match(readme, /From a git clone:/);
+  assert.match(readme, /~5:30 AM ET/);
+  assert.match(readme, /Live \(10m\)/);
+  assert.match(readme, /Live \(30m\)/);
 });

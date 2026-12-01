@@ -3,6 +3,7 @@
 import { CohorraApiError } from "./client.js";
 import {
   ALLOWED_TIMEFRAMES,
+  InvalidArgumentsError,
   clampHours,
   normalizeAsOf,
   normalizeBookWalls,
@@ -217,6 +218,12 @@ export const TOOL_SPECS = [
           type: "string",
           description: "Optional market filter for per-group forced-liquidation levels (e.g. BTC, ETH, SOL).",
         },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Optional maximum number of wallet groups to return (1 to 100).",
+        },
       },
     },
   },
@@ -402,7 +409,7 @@ export function renderPrompt(name, args = {}) {
     const coin = normalizeCoin(args.coin);
     const side = args.side ? String(args.side).trim().toLowerCase() : "";
     if (side && side !== "buy" && side !== "sell") {
-      throw new Error("side must be buy or sell");
+      throw new InvalidArgumentsError("side must be buy or sell");
     }
     const sideArg = side ? `, side="${side}"` : "";
     return {
@@ -460,7 +467,7 @@ export function renderPrompt(name, args = {}) {
       ],
     };
   }
-  throw new Error(`Unknown prompt: ${name}`);
+  throw new InvalidArgumentsError(`Unknown prompt: ${name}`);
 }
 
 function isFiniteNum(v) {
@@ -516,9 +523,17 @@ function summarize(toolName, data) {
       ];
       for (const m of Array.isArray(data.moves) ? data.moves : []) {
         const sign = isFiniteNum(m.move_pct) ? (m.move_pct > 0 ? `+${m.move_pct}%` : `${m.move_pct}%`) : "—";
+        const unvalTag = m.validated === false ? " [UNVALIDATED — outside validated_moves_pct]" : "";
         lines.push(
-          `  ${sign} (${m.side ?? "—"}): median ${fmtUsd(m.middle_usd)} [p10 ${fmtUsd(m.p10_usd)} .. p90 ${fmtUsd(m.p90_usd)}] (static map ${fmtUsd(m.map_only_usd)})`,
+          `  ${sign} (${m.side ?? "—"}): median ${fmtUsd(m.middle_usd)} [p10 ${fmtUsd(m.p10_usd)} .. p90 ${fmtUsd(m.p90_usd)}] (static map ${fmtUsd(m.map_only_usd)})${unvalTag}`,
         );
+      }
+      if (Array.isArray(data.unvalidated_moves_pct) && data.unvalidated_moves_pct.length > 0) {
+        const unvalList = data.unvalidated_moves_pct.map((v) => (v > 0 ? `+${v}%` : `${v}%`)).join(", ");
+        const valList = Array.isArray(data.validated_moves_pct)
+          ? data.validated_moves_pct.map((v) => `+/-${Math.abs(v)}%`).join(", ")
+          : "none";
+        lines.push(`Warning: unvalidated move(s) (${unvalList}) outside validated_moves_pct (${valList}).`);
       }
       if (data.forward_record) {
         lines.push(
@@ -759,9 +774,12 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_range": {
       const coin = normalizeCoin(args.coin);
       const timeframe = normalizeTimeframe(args.timeframe, "1h");
+      if (args.target_price !== undefined && args.target_price !== null && (typeof args.target_price === "boolean" || args.target_price === "")) {
+        throw new InvalidArgumentsError("target_price must be a positive finite number");
+      }
       const targetPrice = args.target_price !== undefined && args.target_price !== null ? Number(args.target_price) : null;
       if (targetPrice !== null && (!Number.isFinite(targetPrice) || targetPrice <= 0)) {
-        throw new Error("target_price must be a positive finite number");
+        throw new InvalidArgumentsError("target_price must be a positive finite number");
       }
       raw = await client.fetchRange(coin, timeframe);
       data = normalizeRange(raw, { coin, timeframe, targetPrice });
@@ -772,10 +790,10 @@ export async function callTool(client, name, args = {}) {
       const coin = normalizeCoin(args.coin);
       const venue = args.venue ? String(args.venue).trim().toLowerCase() : "hyperliquid";
       if (!["hyperliquid", "binance", "okx", "all"].includes(venue)) {
-        throw new Error("venue must be one of hyperliquid, binance, okx, all");
+        throw new InvalidArgumentsError("venue must be one of hyperliquid, binance, okx, all");
       }
       if (args.include_spreads !== undefined && args.include_spreads !== null && typeof args.include_spreads !== "boolean") {
-        throw new Error("include_spreads must be a boolean");
+        throw new InvalidArgumentsError("include_spreads must be a boolean");
       }
       const includeSpreads =
         typeof args.include_spreads === "boolean" ? args.include_spreads : undefined;
@@ -801,7 +819,7 @@ export async function callTool(client, name, args = {}) {
       const coin = normalizeCoin(args.coin);
       const side = args.side ? String(args.side).trim().toLowerCase() : "";
       if (side && side !== "buy" && side !== "sell") {
-        throw new Error("side must be buy or sell");
+        throw new InvalidArgumentsError("side must be buy or sell");
       }
       raw = await client.fetchOrderCost(coin, side);
       data = raw;
@@ -809,7 +827,17 @@ export async function callTool(client, name, args = {}) {
     }
     case "cohorra_hl_wallet_groups": {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
-      raw = await client.fetchWalletGroups(coin);
+      let limit = null;
+      if (args.limit !== undefined && args.limit !== null) {
+        if (typeof args.limit === "boolean" || args.limit === "") {
+          throw new InvalidArgumentsError("limit must be an integer between 1 and 100");
+        }
+        limit = Number(args.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+          throw new InvalidArgumentsError("limit must be an integer between 1 and 100");
+        }
+      }
+      raw = await client.fetchWalletGroups({ coin, limit });
       data = raw;
       break;
     }
@@ -817,19 +845,25 @@ export async function callTool(client, name, args = {}) {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
       const venue = args.venue ? String(args.venue).trim().toLowerCase() : "";
       if (venue && !["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster"].includes(venue)) {
-        throw new Error("venue must be one of hyperliquid, lighter, paradex, dydx, extended, aster");
+        throw new InvalidArgumentsError("venue must be one of hyperliquid, lighter, paradex, dydx, extended, aster");
       }
       const view = args.view ? String(args.view).trim().toLowerCase() : "";
       if (view && view !== "matrix" && view !== "spreads") {
-        throw new Error("view must be matrix or spreads");
+        throw new InvalidArgumentsError("view must be matrix or spreads");
+      }
+      if (args.min_oi_usd !== undefined && args.min_oi_usd !== null && (typeof args.min_oi_usd === "boolean" || args.min_oi_usd === "")) {
+        throw new InvalidArgumentsError("min_oi_usd must be a non-negative finite number");
       }
       const minOiUsd = args.min_oi_usd !== undefined && args.min_oi_usd !== null ? Number(args.min_oi_usd) : null;
       if (minOiUsd !== null && (!Number.isFinite(minOiUsd) || minOiUsd < 0)) {
-        throw new Error("min_oi_usd must be a non-negative finite number");
+        throw new InvalidArgumentsError("min_oi_usd must be a non-negative finite number");
+      }
+      if (args.limit !== undefined && args.limit !== null && (typeof args.limit === "boolean" || args.limit === "")) {
+        throw new InvalidArgumentsError("limit must be an integer between 1 and 100");
       }
       const limit = args.limit !== undefined && args.limit !== null ? Number(args.limit) : null;
       if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100)) {
-        throw new Error("limit must be an integer between 1 and 100");
+        throw new InvalidArgumentsError("limit must be an integer between 1 and 100");
       }
       raw = await client.fetchDexFunding({ coin, venue, view, minOiUsd, limit });
       data = raw;
@@ -857,7 +891,7 @@ export async function callTool(client, name, args = {}) {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
       const side = args.side ? String(args.side).trim().toLowerCase() : "";
       if (side && side !== "buy" && side !== "sell") {
-        throw new Error("side must be buy or sell");
+        throw new InvalidArgumentsError("side must be buy or sell");
       }
       raw = await client.fetchHlFillForecast(coin, side);
       data = raw;
@@ -870,7 +904,7 @@ export async function callTool(client, name, args = {}) {
       break;
     }
     default:
-      throw new Error(`Unknown tool: ${name}`);
+      throw new CohorraApiError(`Unknown tool: ${name}`, { status: 400, code: "unknown_tool" });
   }
 
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -883,12 +917,19 @@ export async function callTool(client, name, args = {}) {
     if (typeof raw.delay_hours === "number" && Number.isFinite(raw.delay_hours)) data.delay_hours = raw.delay_hours;
     if (typeof raw.preview_scope === "string") data.preview_scope = raw.preview_scope;
     if (raw.field_notes && typeof raw.field_notes === "object") data.field_notes = raw.field_notes;
+    if (raw.sample_fixture === true) data.sample_fixture = true;
+  }
+  if (client?.mode === "fixtures") {
+    data.sample_fixture = true;
   }
 
+  const fixtureBanner = data.sample_fixture
+    ? "[FIXTURE — offline sample data, not live Cohorra API]\n"
+    : "";
   const delayBanner = data.delayed
     ? `[DELAYED ${data.delay_hours ?? 24}h on ${data.tier ?? "free"} tier — historical snapshot; check as_of before comparing]\n`
     : "";
-  const summary = `${delayBanner}${summarize(name, data)}`;
+  const summary = `${fixtureBanner}${delayBanner}${summarize(name, data)}`;
   const updateFooter = client?.consumeUpdateNotice?.() ?? "";
   const text = updateFooter
     ? `${summary}\n\n${JSON.stringify(data)}\n\n${updateFooter}`

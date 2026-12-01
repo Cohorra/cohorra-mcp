@@ -553,8 +553,8 @@ export async function verifyConnection({ url, key, fetchImpl = globalThis.fetch,
     return {
       ok: res.ok,
       status: res.status,
-      tier,
-      delayHours: Number(delay) || 0,
+      tier: key ? tier : "free",
+      delayHours: key ? Number(delay) || 0 : 24,
       scorecardStatus: body?.status ?? null,
       endpoint,
     };
@@ -656,9 +656,19 @@ export async function runInit(
   if (!opts.skipVerify) {
     verification = await verifyConnection({ url: opts.url, key: apiKey, fetchImpl });
     if (verification.ok) {
-      output.write(
-        `Connected to Cohorra live data (tier: ${verification.tier}, delay: ${verification.delayHours}h, status: ${verification.status})\n`,
-      );
+      if (!apiKey) {
+        output.write(
+          `Connected to Cohorra API (tier: free/keyless — scorecard live, market endpoints 24h delayed, status: ${verification.status})\n`,
+        );
+      } else if (verification.delayHours > 0) {
+        output.write(
+          `Connected to Cohorra API (tier: ${verification.tier}, delay: ${verification.delayHours}h, status: ${verification.status})\n`,
+        );
+      } else {
+        output.write(
+          `Connected to Cohorra live data (tier: ${verification.tier}, delay: ${verification.delayHours}h, status: ${verification.status})\n`,
+        );
+      }
     } else {
       output.write(
         `Connection check warning (${verification.endpoint}): status=${verification.status ?? verification.error}\n`,

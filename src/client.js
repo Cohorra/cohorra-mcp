@@ -7,12 +7,18 @@ import path from "node:path";
 import { PACKAGE_VERSION, UpdateNotifier } from "./update.js";
 
 export class CohorraApiError extends Error {
-  constructor(message, { status = null, code = "api_error", retryAfterS = null } = {}) {
+  constructor(
+    message,
+    { status = null, code = "api_error", retryAfterS = null, state = null, required = null, upgradeUrl = null } = {},
+  ) {
     super(message);
     this.name = "CohorraApiError";
     this.status = status;
     this.code = code;
     this.retryAfterS = retryAfterS;
+    if (state) this.state = state;
+    if (required) this.required = required;
+    if (upgradeUrl) this.upgradeUrl = upgradeUrl;
   }
 }
 
@@ -144,6 +150,7 @@ export class CohorraClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res;
+    let text;
     try {
       res = await this.fetch(url, {
         method: "GET",
@@ -154,8 +161,10 @@ export class CohorraClient {
         },
         signal: controller.signal,
       });
+      text = await res.text();
     } catch (err) {
-      const msg = err?.name === "AbortError" ? `Request timed out after ${this.timeoutMs}ms` : err?.message ?? String(err);
+      const isAbort = err?.name === "AbortError" || controller.signal.aborted;
+      const msg = isAbort ? `Request timed out after ${this.timeoutMs}ms` : err?.message ?? String(err);
       throw new CohorraApiError(`Network error reaching Cohorra API: ${msg}`, { code: "network_error" });
     } finally {
       clearTimeout(timer);
@@ -167,8 +176,28 @@ export class CohorraClient {
     }
 
     let body = null;
-    const text = await res.text();
-    if (text) {
+    if (res.ok) {
+      if (!text || !text.trim()) {
+        throw new CohorraApiError(
+          `Invalid upstream response from Cohorra API: empty response body on HTTP ${res.status} (expected JSON)`,
+          { status: 502, code: "invalid_response" },
+        );
+      }
+      try {
+        body = JSON.parse(text);
+      } catch {
+        throw new CohorraApiError(
+          `Invalid upstream response from Cohorra API: non-JSON response body on HTTP ${res.status}`,
+          { status: 502, code: "invalid_response" },
+        );
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new CohorraApiError(
+          `Invalid upstream response from Cohorra API: expected JSON object on HTTP ${res.status}`,
+          { status: 502, code: "invalid_response" },
+        );
+      }
+    } else if (text) {
       try {
         body = JSON.parse(text);
       } catch {
@@ -225,7 +254,11 @@ export class CohorraClient {
     const file = path.join(this.fixturesDir, name);
     try {
       const raw = await readFile(file, "utf8");
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.sample_fixture === undefined) {
+        parsed.sample_fixture = true;
+      }
+      return parsed;
     } catch (err) {
       if (err?.code === "ENOENT") {
         throw new CohorraApiError(`No fixture file found for ${name}`, { status: 404, code: "fixture_not_found" });
@@ -268,7 +301,21 @@ export class CohorraClient {
 
   async fetchCascade(coin) {
     if (this.mode === "fixtures") {
-      return this._readFixture("hl_cascade.json");
+      const doc = await this._readFixture("hl_cascade.json");
+      const target = String(coin ?? "").toUpperCase();
+      const coins = Array.isArray(doc?.coins) ? doc.coins : [];
+      const hasCoin =
+        coins.some((c) => String(c?.coin ?? "").toUpperCase() === target) ||
+        (typeof doc?.coin === "string" && doc.coin.toUpperCase() === target);
+      if (!hasCoin) {
+        const bundled = coins.map((c) => c?.coin).filter(Boolean);
+        const bundledText = bundled.length > 0 ? bundled.join(", ") : "BTC, ETH";
+        throw new CohorraApiError(
+          `No cascade fixture bundled for ${coin} (bundled coins: ${bundledText}). Pass a bundled coin or connect to the live API for ${coin}.`,
+          { status: 404, code: "fixture_not_found" },
+        );
+      }
+      return doc;
     }
     const qs = new URLSearchParams({ coin });
     return this._getJson(`${this.apiUrl}/v1/data/hl/cascade?${qs}`, this._apiHeaders(), 30_000);
@@ -322,12 +369,47 @@ export class CohorraClient {
     return this._getJson(`${this.apiUrl}/v1/data/hl/order-cost?${qs}`, this._apiHeaders(), 30_000);
   }
 
-  async fetchWalletGroups(coin = "") {
+  async fetchWalletGroups(coinOrOpts = "") {
+    const opts =
+      typeof coinOrOpts === "string"
+        ? { coin: coinOrOpts, limit: null }
+        : coinOrOpts && typeof coinOrOpts === "object"
+          ? { coin: coinOrOpts.coin ?? "", limit: coinOrOpts.limit ?? null }
+          : { coin: "", limit: null };
+    const { coin, limit } = opts;
+
     if (this.mode === "fixtures") {
-      return this._readFixture("hl_wallet_groups.json");
+      const doc = await this._readFixture("hl_wallet_groups.json");
+      const groups = Array.isArray(doc?.groups) ? doc.groups : [];
+      if (coin) {
+        const target = String(coin).toUpperCase();
+        const bundledSet = new Set();
+        for (const g of groups) {
+          for (const lvl of Array.isArray(g?.forced_liq_levels) ? g.forced_liq_levels : []) {
+            if (typeof lvl?.market === "string" && lvl.market) {
+              bundledSet.add(lvl.market.toUpperCase());
+            }
+          }
+        }
+        if (!bundledSet.has(target)) {
+          const bundledText = bundledSet.size > 0 ? [...bundledSet].join(", ") : "BTC";
+          throw new CohorraApiError(
+            `No wallet_groups fixture bundled for ${coin} (bundled markets: ${bundledText}). Pass coin="BTC", omit coin, or connect to the live API for ${coin}.`,
+            { status: 404, code: "fixture_not_found" },
+          );
+        }
+      }
+      if (limit !== null && limit !== undefined && Array.isArray(doc?.groups)) {
+        return { ...doc, groups: doc.groups.slice(0, limit) };
+      }
+      return doc;
     }
-    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
-    return this._getJson(`${this.apiUrl}/v1/data/hl/wallet-groups${qs}`, this._apiHeaders(), 60_000);
+
+    const qs = new URLSearchParams();
+    if (coin) qs.set("coin", coin);
+    if (limit !== null && limit !== undefined) qs.set("limit", String(limit));
+    const suffix = qs.toString() ? `?${qs}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/hl/wallet-groups${suffix}`, this._apiHeaders(), 60_000);
   }
 
   async fetchDexFunding({ coin = "", venue = "", view = "", minOiUsd = null, limit = null } = {}) {

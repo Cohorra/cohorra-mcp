@@ -3,7 +3,8 @@
   "coin": "BTC",
   "as_of_ms": 1796082000000,
   "anchor_bar_ms": 1796081700000,
-  "state": "live",
+  "state": "fixture",
+  "sample_fixture": true,
   "min_wallet_count": 5,
   "toxicity": {
     "model_version": "flow_tox_v1",

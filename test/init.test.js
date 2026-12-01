@@ -529,3 +529,49 @@ test("mergeCodexToml deduplicates inline-table and dotted-key cohorra entries wi
   assert.equal(authHeaders.length, 1);
   assert.match(next, /url = "https:\/\/edge\.cohorra\.com\/v1\/data\/mcp"/);
 });
+
+test("keyless init verify prints honest free/keyless message even when scorecard returns delay=0 (K9)", async () => {
+  const home = makeTempHome();
+  try {
+    mkdirSync(path.join(home, ".cursor"), { recursive: true });
+    const outKeyless = captureOut();
+    const resKeyless = await runInit(["--client", "cursor", "--non-interactive"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      output: outKeyless,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ status: "ok" }), {
+          status: 200,
+          headers: { "content-type": "application/json", "x-cohorra-tier": "free", "x-cohorra-delay-hours": "0" },
+        }),
+    });
+    assert.equal(resKeyless.exitCode, 0);
+    assert.equal(resKeyless.verification.ok, true);
+    assert.equal(resKeyless.verification.delayHours, 24);
+    assert.match(
+      outKeyless.text(),
+      /Connected to Cohorra API \(tier: free\/keyless — scorecard live, market endpoints 24h delayed, status: 200\)/,
+    );
+    assert.doesNotMatch(outKeyless.text(), /Connected to Cohorra live data/);
+
+    // Free API key (24h delayed) must also not claim "live data".
+    const outFreeKey = captureOut();
+    const resFreeKey = await runInit(["--client", "cursor", "--key", VALID_KEY, "--non-interactive"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      output: outFreeKey,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ state: "ok", coin: "BTC" }), {
+          status: 200,
+          headers: { "content-type": "application/json", "x-cohorra-tier": "free", "x-cohorra-delay-hours": "24" },
+        }),
+    });
+    assert.equal(resFreeKey.exitCode, 0);
+    assert.match(outFreeKey.text(), /Connected to Cohorra API \(tier: free, delay: 24h, status: 200\)/);
+    assert.doesNotMatch(outFreeKey.text(), /Connected to Cohorra live data/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

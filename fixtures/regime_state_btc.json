@@ -4,7 +4,8 @@
   "coin": "BTC",
   "as_of_ms": 1796082000000,
   "anchor_bar_15m_ms": 1796081100000,
-  "state": "live",
+  "state": "fixture",
+  "sample_fixture": true,
   "regime": "trending_orderly",
   "stress_score_0_100": 42.5,
   "prob_stress_4h": 0.425,
@@ -58,7 +59,7 @@
     "macro_event_window_72h": false
   },
   "macro_catalysts": {
-    "state": "live",
+    "state": "fixture",
     "hours_to_next_high_impact": 84.8,
     "event_window_24h": false,
     "event_window_72h": false,

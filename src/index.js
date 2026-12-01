@@ -7,6 +7,8 @@ export {
   SERVER_INSTRUCTIONS,
   SERVER_VERSION,
   PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS,
+  MAX_STDIO_LINE_BYTES,
 } from "./protocol.js";
 export {
   NPM_LATEST_URL,
@@ -38,6 +40,7 @@ export {
 } from "./init.js";
 export {
   ALLOWED_TIMEFRAMES,
+  InvalidArgumentsError,
   normalizeAsOf,
   normalizeBookWalls,
   normalizeCoin,

@@ -1,5 +1,14 @@
 // Input validation and lightweight response formatting for @cohorra/mcp.
 
+export class InvalidArgumentsError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "InvalidArgumentsError";
+    this.code = "invalid_arguments";
+    this.status = 400;
+  }
+}
+
 export const ALLOWED_TIMEFRAMES = ["5m", "15m", "1h", "4h"];
 
 const COIN_RE = /^(?:[A-Za-z0-9]{1,12}:)?[A-Za-z0-9]{1,20}$/;
@@ -8,26 +17,26 @@ const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 export function normalizeAsOf(raw) {
   if (raw === undefined || raw === null || raw === "") return "";
   if (typeof raw !== "string" && typeof raw !== "number") {
-    throw new Error("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+    throw new InvalidArgumentsError("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
   }
   const s = String(raw).trim();
   if (!s) return "";
   if (/^\d{10,15}$/.test(s)) {
     const n = Number(s);
     if (Number.isSafeInteger(n) && n > 0) return s;
-    throw new Error("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+    throw new InvalidArgumentsError("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
   }
   if (ISO_UTC_RE.test(s)) {
     const ms = Date.parse(s);
     if (Number.isFinite(ms) && ms > 0) return s;
   }
-  throw new Error("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+  throw new InvalidArgumentsError("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
 }
 
 export function normalizeCoin(raw) {
   const s = String(raw ?? "").trim();
   if (!s || !COIN_RE.test(s)) {
-    throw new Error("coin must be a valid perpetual symbol such as BTC, ETH, kPEPE, or xyz:NVDA");
+    throw new InvalidArgumentsError("coin must be a valid perpetual symbol such as BTC, ETH, kPEPE, or xyz:NVDA");
   }
   const colon = s.indexOf(":");
   if (colon !== -1) {
@@ -43,9 +52,12 @@ export function normalizeCoin(raw) {
 
 export function clampHours(raw, defaultHours = 24, maxHours = 96) {
   if (raw === undefined || raw === null) return defaultHours;
+  if (typeof raw === "boolean" || raw === "") {
+    throw new InvalidArgumentsError(`hours must be an integer between 1 and ${maxHours}`);
+  }
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1 || n > maxHours) {
-    throw new Error(`hours must be an integer between 1 and ${maxHours}`);
+    throw new InvalidArgumentsError(`hours must be an integer between 1 and ${maxHours}`);
   }
   return n;
 }
@@ -54,7 +66,7 @@ export function normalizeTimeframe(raw, defaultTf = "1h") {
   if (raw === undefined || raw === null || raw === "") return defaultTf;
   const tf = String(raw).trim().toLowerCase();
   if (!ALLOWED_TIMEFRAMES.includes(tf)) {
-    throw new Error(`timeframe must be one of ${ALLOWED_TIMEFRAMES.join(", ")}`);
+    throw new InvalidArgumentsError(`timeframe must be one of ${ALLOWED_TIMEFRAMES.join(", ")}`);
   }
   return tf;
 }
@@ -229,17 +241,36 @@ export function normalizeCascade(raw, { coin }) {
     };
   }
 
+  const rawValidated = Array.isArray(doc.validated_moves_pct)
+    ? doc.validated_moves_pct
+    : Array.isArray(clean.validated_moves_pct)
+      ? clean.validated_moves_pct
+      : null;
+  const validatedMovesPct = rawValidated ? rawValidated.filter((x) => isFiniteNum(x)) : null;
+  const validatedSet = validatedMovesPct ? new Set(validatedMovesPct) : null;
+
   const moves = Array.isArray(doc.moves)
-    ? doc.moves.map((m) => ({
-        move_pct: isFiniteNum(m.move_pct) ? m.move_pct : null,
-        side: m.side === "longs" || m.side === "shorts" ? m.side : null,
-        middle_usd: isFiniteNum(m.middle_usd) ? Math.round(m.middle_usd) : null,
-        p10_usd: isFiniteNum(m.p10_usd) ? Math.round(m.p10_usd) : null,
-        p90_usd: isFiniteNum(m.p90_usd) ? Math.round(m.p90_usd) : null,
-        map_only_usd: isFiniteNum(m.map_usd ?? m.map_only_usd) ? Math.round(m.map_usd ?? m.map_only_usd) : null,
-        reason: typeof m.reason === "string" ? m.reason : null,
-      }))
+    ? doc.moves.map((m) => {
+        const movePct = isFiniteNum(m.move_pct) ? m.move_pct : null;
+        const isValidated =
+          validatedSet !== null && movePct !== null
+            ? validatedSet.has(movePct) || validatedSet.has(Math.abs(movePct))
+            : null;
+        return {
+          move_pct: movePct,
+          side: m.side === "longs" || m.side === "shorts" ? m.side : null,
+          middle_usd: isFiniteNum(m.middle_usd) ? Math.round(m.middle_usd) : null,
+          p10_usd: isFiniteNum(m.p10_usd) ? Math.round(m.p10_usd) : null,
+          p90_usd: isFiniteNum(m.p90_usd) ? Math.round(m.p90_usd) : null,
+          map_only_usd: isFiniteNum(m.map_usd ?? m.map_only_usd) ? Math.round(m.map_usd ?? m.map_only_usd) : null,
+          reason: typeof m.reason === "string" ? m.reason : null,
+          ...(isValidated !== null ? { validated: isValidated } : {}),
+        };
+      })
     : [];
+
+  const unvalidatedMovesPct =
+    validatedSet !== null ? moves.filter((m) => m.validated === false && m.move_pct !== null).map((m) => m.move_pct) : [];
 
   return {
     product: "cohorra_cascade",
@@ -250,6 +281,8 @@ export function normalizeCascade(raw, { coin }) {
     from_price: isFiniteNum(doc.from_price) ? doc.from_price : null,
     as_of: toIsoMs(doc.computed_at_ms) ?? doc.as_of ?? null,
     age_s: isFiniteNum(doc.age_s) ? doc.age_s : null,
+    ...(validatedMovesPct !== null ? { validated_moves_pct: validatedMovesPct } : {}),
+    ...(unvalidatedMovesPct.length > 0 ? { unvalidated_moves_pct: unvalidatedMovesPct } : {}),
     moves,
     forward_record: record,
   };
@@ -389,15 +422,28 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
     wantsSpreads ||
     (!suppressSpreads && (clean.live_spreads || clean.last_settled_spreads || clean.forecast_spreads_8h))
   ) {
+    const hasVenues = Array.isArray(clean.venues) && clean.venues.length > 0;
+    const hasSpreads = Boolean(
+      (clean.live_spreads && typeof clean.live_spreads === "object" && Object.keys(clean.live_spreads).length > 0) ||
+        (clean.last_settled_spreads &&
+          typeof clean.last_settled_spreads === "object" &&
+          Object.keys(clean.last_settled_spreads).length > 0) ||
+        (clean.forecast_spreads_8h &&
+          typeof clean.forecast_spreads_8h === "object" &&
+          Object.keys(clean.forecast_spreads_8h).length > 0),
+    );
+    const available = Array.isArray(clean.venues)
+      ? hasVenues && clean.available !== false
+      : clean.available === true || (clean.available !== false && hasSpreads);
     return {
       product: "cohorra_funding_forecast",
       coin: clean.coin ?? coin,
       requested_venue: reqVenue,
-      available: Array.isArray(clean.venues) ? clean.venues.length > 0 : Boolean(clean.available ?? true),
+      available,
       unit: clean.unit ?? "bp_per_8h",
       as_of: typeof clean.issued_at === "string" ? clean.issued_at : clean.as_of ?? null,
       age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
-      stale: Boolean(clean.stale),
+      stale: typeof clean.stale === "boolean" ? clean.stale : null,
       ...(typeof clean.stale_words === "string" || clean.stale_words === null ? { stale_words: clean.stale_words } : {}),
       ...(Array.isArray(clean.venues) ? { venues: clean.venues } : {}),
       ...(!suppressSpreads && clean.live_spreads ? { live_spreads: clean.live_spreads } : {}),
@@ -457,7 +503,7 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
     last_rate_apr_pct: toAprPct(hl.last_rate),
     as_of: typeof clean.issued_at === "string" ? clean.issued_at : null,
     age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
-    stale: Boolean(clean.stale),
+    stale: typeof clean.stale === "boolean" ? clean.stale : null,
     ...(typeof clean.stale_words === "string" || clean.stale_words === null ? { stale_words: clean.stale_words } : {}),
     ...(clean.field_notes && typeof clean.field_notes === "object" ? { field_notes: clean.field_notes } : {}),
     horizons,
@@ -469,6 +515,7 @@ const BOOK_WALL_TOP_KEYS = [
   "venue",
   "coin",
   "state",
+  "sample_fixture",
   "as_of",
   "as_of_ms",
   "usual_hold_rate",

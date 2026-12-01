@@ -1,7 +1,7 @@
 // Minimal, spec-compliant MCP JSON-RPC 2.0 server over stdio.
 
-import { createInterface } from "node:readline";
 import { CohorraApiError } from "./client.js";
+import { InvalidArgumentsError } from "./sanitize.js";
 import { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 import { PACKAGE_VERSION } from "./update.js";
 
@@ -12,7 +12,9 @@ export const SERVER_INFO = {
   version: SERVER_VERSION,
 };
 
-export const PROTOCOL_VERSION = "2024-11-05";
+export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+export const PROTOCOL_VERSION = "2025-03-26";
+export const MAX_STDIO_LINE_BYTES = 256 * 1024;
 
 export const SERVER_INSTRUCTIONS =
   "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, multi-venue options dealer gamma/IV regime + US spot ETF flows, official US macro catalyst windows, derived CEX consensus (Hyperliquid, Binance, Bybit, OKX), and calibrated market-microstructure & 4h regime models (>=5 wallet privacy floor, zero wallet addresses). " +
@@ -42,23 +44,29 @@ export async function handleJsonRpc(msg, client) {
     };
   }
 
-  const isNotification = msg.id === undefined;
+  const isNotification = !("id" in msg) || msg.id === undefined;
+  if (isNotification) {
+    return null;
+  }
 
   if (msg.method === "notifications/initialized" || msg.method === "notifications/cancelled") {
     return null;
   }
 
   if (msg.method === "ping") {
-    return isNotification ? null : { jsonrpc: "2.0", id: msg.id, result: {} };
+    return { jsonrpc: "2.0", id: msg.id, result: {} };
   }
 
   if (msg.method === "initialize") {
-    const clientVersion = typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : PROTOCOL_VERSION;
+    const requestedVersion = typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : "";
+    const negotiatedVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requestedVersion)
+      ? requestedVersion
+      : PROTOCOL_VERSION;
     return {
       jsonrpc: "2.0",
       id: msg.id,
       result: {
-        protocolVersion: clientVersion,
+        protocolVersion: negotiatedVersion,
         capabilities: {
           tools: { listChanged: false },
           prompts: { listChanged: false },
@@ -128,22 +136,29 @@ export async function handleJsonRpc(msg, client) {
       const result = await callTool(client, toolName, args);
       return { jsonrpc: "2.0", id: msg.id, result };
     } catch (err) {
-      const payload =
-        err instanceof CohorraApiError
-          ? {
-              error: err.code,
-              status: err.status,
-              message: err.message,
-              retry_after_s: err.retryAfterS,
-              ...(err.code === "rate_limited"
-                ? {
-                    hint: client?.apiKey
-                      ? "Wait retry_after_s seconds or upgrade plan at https://suite.cohorra.com/data/keys (Builder 120 req/min, Scale 600 req/min)."
-                      : "Keyless IP limit is 15 req/min. Wait retry_after_s seconds or mint an instant free/paid API key at https://suite.cohorra.com/data/keys (Free 20, Builder 120, Scale 600 req/min).",
-                  }
-                : {}),
-            }
-          : { error: "invalid_arguments", message: err?.message ?? String(err) };
+      let payload;
+      if (err instanceof CohorraApiError) {
+        payload = {
+          error: err.code,
+          status: err.status,
+          message: err.message,
+          retry_after_s: err.retryAfterS,
+          ...(err.state ? { state: err.state } : {}),
+          ...(err.required ? { required: err.required } : {}),
+          ...(err.upgradeUrl ? { upgrade_url: err.upgradeUrl } : {}),
+          ...(err.code === "rate_limited"
+            ? {
+                hint: client?.apiKey
+                  ? "Wait retry_after_s seconds or upgrade plan at https://suite.cohorra.com/data/keys (Free key 60, Builder 120, Scale 600 req/min)."
+                  : "Rate limit is 30 req/min keyless / 60 req/min Free key. Wait retry_after_s seconds or mint an instant free/paid API key at https://suite.cohorra.com/data/keys (Free key 60, Builder 120, Scale 600 req/min).",
+              }
+            : {}),
+        };
+      } else if (err instanceof InvalidArgumentsError) {
+        payload = { error: "invalid_arguments", message: err.message };
+      } else {
+        payload = { error: "internal_error", message: err?.message ?? String(err) };
+      }
       return {
         jsonrpc: "2.0",
         id: msg.id,
@@ -155,7 +170,6 @@ export async function handleJsonRpc(msg, client) {
     }
   }
 
-  if (isNotification) return null;
   return {
     jsonrpc: "2.0",
     id: msg.id,
@@ -163,21 +177,34 @@ export async function handleJsonRpc(msg, client) {
   };
 }
 
-export function serveStdio(client, { input = process.stdin, output = process.stdout } = {}) {
+export function serveStdio(
+  client,
+  { input = process.stdin, output = process.stdout, maxLineBytes = MAX_STDIO_LINE_BYTES } = {},
+) {
   client?.startBackgroundUpdateCheck?.();
-  const rl = createInterface({ input, crlfDelay: Infinity });
   let pendingLines = 0;
   let closed = false;
+  let lineChunks = [];
+  let lineBytes = 0;
+  let discardingOversized = false;
+
   const maybeAbortUpdateCheck = () => {
     if (closed && pendingLines === 0) {
       client?.abortBackgroundUpdateCheck?.();
     }
   };
-  rl.on("close", () => {
-    closed = true;
-    maybeAbortUpdateCheck();
-  });
-  rl.on("line", async (line) => {
+
+  const emitOversizedError = () => {
+    output.write(
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: `Request exceeds maximum line size of ${maxLineBytes} bytes` },
+      })}\n`,
+    );
+  };
+
+  const processLine = async (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
     let parsed;
@@ -199,6 +226,87 @@ export function serveStdio(client, { input = process.stdin, output = process.std
       pendingLines -= 1;
       maybeAbortUpdateCheck();
     }
-  });
-  return rl;
+  };
+
+  const onData = (chunk) => {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), "utf8");
+    let offset = 0;
+    while (offset < buf.length) {
+      const nlIdx = buf.indexOf(0x0a, offset);
+      if (discardingOversized) {
+        if (nlIdx === -1) {
+          offset = buf.length;
+          break;
+        }
+        discardingOversized = false;
+        emitOversizedError();
+        offset = nlIdx + 1;
+        continue;
+      }
+
+      const segmentEnd = nlIdx === -1 ? buf.length : nlIdx;
+      const segmentLen = segmentEnd - offset;
+      if (lineBytes + segmentLen > maxLineBytes) {
+        lineChunks = [];
+        lineBytes = 0;
+        if (nlIdx === -1) {
+          discardingOversized = true;
+          offset = buf.length;
+          break;
+        }
+        emitOversizedError();
+        offset = nlIdx + 1;
+        continue;
+      }
+
+      if (segmentLen > 0) {
+        lineChunks.push(buf.subarray(offset, segmentEnd));
+        lineBytes += segmentLen;
+      }
+
+      if (nlIdx !== -1) {
+        const line = Buffer.concat(lineChunks, lineBytes).toString("utf8");
+        lineChunks = [];
+        lineBytes = 0;
+        processLine(line);
+        offset = nlIdx + 1;
+      } else {
+        offset = buf.length;
+      }
+    }
+  };
+
+  const onEnd = () => {
+    if (discardingOversized) {
+      discardingOversized = false;
+      emitOversizedError();
+    } else if (lineBytes > 0) {
+      const line = Buffer.concat(lineChunks, lineBytes).toString("utf8");
+      lineChunks = [];
+      lineBytes = 0;
+      processLine(line);
+    }
+    closed = true;
+    maybeAbortUpdateCheck();
+  };
+
+  const onClose = () => {
+    closed = true;
+    maybeAbortUpdateCheck();
+  };
+
+  input.on("data", onData);
+  input.on("end", onEnd);
+  input.on("close", onClose);
+  input.resume?.();
+
+  return {
+    close() {
+      input.off("data", onData);
+      input.off("end", onEnd);
+      input.off("close", onClose);
+      closed = true;
+      maybeAbortUpdateCheck();
+    },
+  };
 }

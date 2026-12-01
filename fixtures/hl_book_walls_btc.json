@@ -2,7 +2,8 @@
   "product": "cohorra_book_walls",
   "venue": "hyperliquid",
   "coin": "BTC",
-  "state": "live",
+  "state": "fixture",
+  "sample_fixture": true,
   "as_of_ms": 1795985200000,
   "usual_hold_rate": 0.007,
   "walls": [

@@ -1,7 +1,8 @@
 {
   "product": "cohorra_options_regime",
   "coin": "BTC",
-  "state": "live",
+  "state": "fixture",
+  "sample_fixture": true,
   "as_of_ms": 1796082000000,
   "read_at_ms": 1796082005000,
   "venues_included": ["binance", "bybit", "okx"],
@@ -66,7 +67,7 @@
   },
   "etf_flows": {
     "available": true,
-    "state": "live",
+    "state": "fixture",
     "newest_date": "2026-11-28",
     "latest_market_usd": 145000000.0,
     "sum_5d_market_usd": 520000000.0,
