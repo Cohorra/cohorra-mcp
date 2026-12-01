@@ -164,7 +164,7 @@
   "field_notes": {
     "last_rate": "Most recent settled funding print at from_ts (normalized to bp_per_8h), not the currently accruing live rate; live_spreads uses live accruing rates (basis: 'live_accruing') while last_settled_spreads uses settled prints (basis: 'last_settled').",
     "unit": "All rates, quantiles (q25/q50/q75), and spreads are normalized to bp_per_8h; interval_h is each venue's settlement cadence in hours.",
-    "k1_point_quantiles": "k=1 point quantiles (q25/q50/q75) on Hyperliquid and Binance are intentionally withheld (flip-only; did not clear confirm-window MAE floor)."
+    "k1_point_quantiles": "k=1 on Hyperliquid and Binance reports sign-flip probability only; point quantiles are served for verified horizons."
   },
   "age_s": 95,
   "stale": false,

@@ -33,7 +33,7 @@
       "replenishment_30s_improvement_pct": 23.01,
       "excluded_segments": ["hip3"],
       "excluded_reason": "Order-cost ladders currently cover liquid crypto perpetuals only (HIP-3 markets excluded).",
-      "live_forward_grader": "pending"
+      "verification_mode": "out_of_sample"
     },
     "hl_wallet_groups": {
       "status": "experimental",

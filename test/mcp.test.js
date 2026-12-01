@@ -978,3 +978,34 @@ test("all 4 MCP prompts remind agents to cite delay_hours and disclose 24h Free-
     assert.match(text, /Free-tier responses are 24h delayed/i, `${spec.name} should mention Free-tier 24h delay`);
   }
 });
+
+test("packaged fixtures and README contain zero banned internal grading/model strings", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const banned = [
+    "live_forward_grader",
+    "confirm-window",
+    "MAE floor",
+    "point_off",
+    "flip_off",
+    "wallet_track_record",
+    "Chronos",
+    "Kronos",
+    "LightGBM",
+    "Isotonic",
+    "conformal",
+    "RD34",
+  ];
+  const files = [
+    path.join(PKG_ROOT, "README.md"),
+    ...fs.readdirSync(FIXTURES_DIR).map((f) => path.join(FIXTURES_DIR, f)),
+  ];
+  for (const fp of files) {
+    const body = fs.readFileSync(fp, "utf8");
+    for (const term of banned) {
+      assert.equal(body.includes(term), false, `${path.basename(fp)} must not contain ${term}`);
+    }
+  }
+  const readme = fs.readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
+  assert.doesNotMatch(readme, /Builder\s*\([^)]*commercial/i);
+});
