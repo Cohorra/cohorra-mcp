@@ -5,7 +5,17 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 
-import { CohorraClient, applyConfigUpdate, mergeCodexToml, parseInitArgs, runInit, tomlEscape, validateApiUrl } from "../src/index.js";
+import {
+  CohorraClient,
+  InitAbortedError,
+  applyConfigUpdate,
+  mergeCodexToml,
+  parseInitArgs,
+  promptMaskedKey,
+  runInit,
+  tomlEscape,
+  validateApiUrl,
+} from "../src/index.js";
 
 const VALID_KEY = "ck_live_unit_test_0123456789abcdef0123456789abcdef";
 
@@ -326,4 +336,196 @@ test("applyConfigUpdate writes backup directly with 0600 mode even when original
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+function makeFakeTty() {
+  const stream = new PassThrough();
+  const rawTransitions = [];
+  stream.isTTY = true;
+  stream.isRaw = false;
+  stream.setRawMode = (mode) => {
+    rawTransitions.push(Boolean(mode));
+    stream.isRaw = Boolean(mode);
+  };
+  return { stream, rawTransitions };
+}
+
+test("promptMaskedKey and runInit abort cleanly with exitCode 130 and zero writes on Ctrl-C, Ctrl-D, and non-TTY EOF", async () => {
+  const home = makeTempHome();
+  try {
+    mkdirSync(path.join(home, ".cursor"), { recursive: true });
+    const cursorCfg = path.join(home, ".cursor", "mcp.json");
+
+    // 1. TTY Ctrl-C (\u0003) after typing partial key: restores raw mode, exits 130, writes zero files.
+    const ttyCtrlC = makeFakeTty();
+    const outCtrlC = captureOut();
+    const pCtrlC = runInit(["--client", "cursor", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      input: ttyCtrlC.stream,
+      output: outCtrlC,
+    });
+    ttyCtrlC.stream.write("ck_live_partial\u0003");
+    const resCtrlC = await pCtrlC;
+    assert.equal(resCtrlC.exitCode, 130);
+    assert.equal(resCtrlC.aborted, true);
+    assert.deepEqual(resCtrlC.results, []);
+    assert.deepEqual(ttyCtrlC.rawTransitions, [true, false]);
+    assert.match(outCtrlC.text(), /Cancelled — no files were modified\./);
+    assert.equal(readdirSync(path.join(home, ".cursor")).length, 0);
+
+    // 2. TTY Ctrl-D (\u0004) after typing characters: never appends \u0004 to key; aborts cleanly with InitAbortedError / exitCode 130.
+    const ttyCtrlD = makeFakeTty();
+    const outCtrlD = captureOut();
+    const pCtrlD = promptMaskedKey({ input: ttyCtrlD.stream, output: outCtrlD });
+    ttyCtrlD.stream.write("abc\u0004");
+    await assert.rejects(pCtrlD, (err) => err instanceof InitAbortedError && err.exitCode === 130);
+    assert.deepEqual(ttyCtrlD.rawTransitions, [true, false]);
+
+    const ttyCtrlDInit = makeFakeTty();
+    const outCtrlDInit = captureOut();
+    const pCtrlDInit = runInit(["--client", "cursor", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      input: ttyCtrlDInit.stream,
+      output: outCtrlDInit,
+    });
+    ttyCtrlDInit.stream.write("\u0004");
+    const resCtrlD = await pCtrlDInit;
+    assert.equal(resCtrlD.exitCode, 130);
+    assert.equal(resCtrlD.aborted, true);
+    assert.match(outCtrlDInit.text(), /Cancelled — no files were modified\./);
+    assert.equal(readdirSync(path.join(home, ".cursor")).length, 0);
+
+    // 3. Non-TTY EOF (closed empty stdin without Enter): aborts cleanly, writes zero files.
+    const eofStream = new PassThrough();
+    eofStream.end();
+    const outEof = captureOut();
+    const resEof = await runInit(["--client", "cursor", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      input: eofStream,
+      output: outEof,
+    });
+    assert.equal(resEof.exitCode, 130);
+    assert.equal(resEof.aborted, true);
+    assert.match(outEof.text(), /Cancelled — no files were modified\./);
+    assert.equal(readdirSync(path.join(home, ".cursor")).length, 0);
+
+    // 4. Non-TTY Ctrl-C / Ctrl-D byte also aborts cleanly.
+    const pipedCtrlC = new PassThrough();
+    pipedCtrlC.end("\u0003");
+    await assert.rejects(
+      promptMaskedKey({ input: pipedCtrlC, output: captureOut() }),
+      (err) => err instanceof InitAbortedError && err.exitCode === 130,
+    );
+    assert.ok(!readdirSync(path.join(home, ".cursor")).includes(path.basename(cursorCfg)));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("runInit pre-validates all selected targets before writing so a corrupt JSON target causes zero partial writes", async () => {
+  const home = makeTempHome();
+  try {
+    const desktopDir = path.join(home, ".config", "Claude");
+    const desktopPath = path.join(desktopDir, "claude_desktop_config.json");
+    const claudeCodePath = path.join(home, ".claude.json");
+    const cursorDir = path.join(home, ".cursor");
+    const codexDir = path.join(home, ".codex");
+    const codexPath = path.join(codexDir, "config.toml");
+
+    const origDesktop = JSON.stringify({ mcpServers: { existing: { command: "echo" } } }, null, 2) + "\n";
+    const corruptClaudeCode = '{ "mcpServers": { broken_json\n';
+    const origCodex = 'model = "gpt-5"\n';
+
+    mkdirSync(desktopDir, { recursive: true });
+    writeFileSync(desktopPath, origDesktop);
+    writeFileSync(claudeCodePath, corruptClaudeCode);
+    mkdirSync(cursorDir, { recursive: true });
+    mkdirSync(codexDir, { recursive: true });
+    writeFileSync(codexPath, origCodex);
+
+    await assert.rejects(
+      () =>
+        runInit(["--key", VALID_KEY, "--non-interactive", "--no-verify"], {
+          homeDir: home,
+          platform: "linux",
+          env: {},
+          output: captureOut(),
+        }),
+      /Failed to prepare Claude Code config/,
+    );
+
+    // Zero files modified and zero backup files created across all clients.
+    assert.equal(readFileSync(desktopPath, "utf8"), origDesktop);
+    assert.deepEqual(readdirSync(desktopDir), ["claude_desktop_config.json"]);
+    assert.equal(readFileSync(claudeCodePath, "utf8"), corruptClaudeCode);
+    assert.deepEqual(readdirSync(cursorDir), []);
+    assert.equal(readFileSync(codexPath, "utf8"), origCodex);
+    assert.deepEqual(readdirSync(codexDir), ["config.toml"]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("mergeCodexToml deduplicates inline-table and dotted-key cohorra entries without creating duplicate TOML keys", () => {
+  const existing = [
+    'model = "gpt-5"',
+    'mcp_servers.cohorra.url = "https://top-dotted.example/mcp"',
+    'mcp_servers.cohorra = { url = "https://top-inline.example/mcp" }',
+    'mcp_servers."cohorra".http_headers.Authorization = "Bearer top_old"',
+    "",
+    "[mcp_servers]",
+    'cohorra = { url = "https://inline.example/mcp", headers = { Authorization = "Bearer inline_old" } }',
+    'cohorra.url = "https://section-dotted.example/mcp"',
+    'cohorra.http_headers.Authorization = "Bearer section_old"',
+    'other = { url = "https://keep-other.example/mcp" }',
+    'cohorra_other = { url = "https://keep-sibling.example/mcp" }',
+    '"cohorra.staging" = { url = "https://keep-quoted.example/mcp" }',
+    "",
+    "[mcp_servers.cohorra]",
+    'url = "https://table-old.example/mcp"',
+    "",
+    "[mcp_servers.cohorra.http_headers]",
+    'Authorization = "Bearer table_old"',
+    "",
+    "[profiles.fast]",
+    'cohorra = "keep_non_mcp_key"',
+    "",
+  ].join("\n");
+
+  const next = mergeCodexToml(existing, { url: "https://edge.cohorra.com", key: VALID_KEY });
+
+  // All previous cohorra definitions stripped.
+  for (const oldToken of [
+    "top-dotted.example",
+    "top-inline.example",
+    "top_old",
+    "inline.example",
+    "inline_old",
+    "section-dotted.example",
+    "section_old",
+    "table-old.example",
+    "table_old",
+  ]) {
+    assert.ok(!next.includes(oldToken), `old definition should be stripped: ${oldToken}`);
+  }
+
+  // All non-cohorra siblings and unrelated sections preserved.
+  assert.match(next, /model = "gpt-5"/);
+  assert.match(next, /other = \{ url = "https:\/\/keep-other\.example\/mcp" \}/);
+  assert.match(next, /cohorra_other = \{ url = "https:\/\/keep-sibling\.example\/mcp" \}/);
+  assert.match(next, /"cohorra\.staging" = \{ url = "https:\/\/keep-quoted\.example\/mcp" \}/);
+  assert.match(next, /cohorra = "keep_non_mcp_key"/);
+
+  // Exactly one clean [mcp_servers.cohorra] section and one [mcp_servers.cohorra.http_headers] section.
+  const cohorraHeaders = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\]$/.test(l.trim()));
+  const authHeaders = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\.http_headers\]$/.test(l.trim()));
+  assert.equal(cohorraHeaders.length, 1);
+  assert.equal(authHeaders.length, 1);
+  assert.match(next, /url = "https:\/\/edge\.cohorra\.com\/v1\/data\/mcp"/);
 });

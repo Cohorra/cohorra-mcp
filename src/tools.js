@@ -26,7 +26,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_scorecard",
     description:
-      "Public live rolling verification scorecard across all 6 Cohorra Data API model feeds (coverage, skill vs static baselines, and automatic circuit-breaker status). Call once per session before trusting model outputs. Works keyless (live).",
+      "Public live rolling verification scorecard across the 6 graded Cohorra Data API models (hl_cascade, range, hl_book_walls, hl_funding_forecast, hl_order_cost, and experimental hl_wallet_groups: coverage, skill vs static baselines, and automatic circuit-breaker status). Call once per session before trusting model outputs. Works keyless (live).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -37,7 +37,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_levels",
     description:
-      "Observed Hyperliquid whole-chain liquidation levels by distance band from mark price across 357 main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for the latest snapshot to minimize tokens; pass up to 24 (Free/Builder) or 96 (Scale) for hourly history. 24h delayed on Free/keyless; live (<60s) on Builder/Scale.",
+      "Observed Hyperliquid whole-chain liquidation levels by distance band from mark price across 357 main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for the latest snapshot to minimize tokens; pass up to 24 (Free/Builder) or 96 (Scale) for hourly history. 24h delayed on Free/keyless; nightly hourly chain levels on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -111,7 +111,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_funding_forecast",
     description:
-      "Probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) on Builder/Scale; pass venue=binance|okx|all or include_spreads=true for 8h/24h HL-vs-CEX forward arb spreads (Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
+      "Hourly probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) live on Builder/Scale; pass venue=binance|okx|all or include_spreads=true for 8h/24h HL-vs-CEX forward arb spreads (live on Scale; 24h-delayed BTC/ETH preview on Free/keyless and Builder).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -125,12 +125,12 @@ export const TOOL_SPECS = [
           type: "string",
           enum: ["hyperliquid", "binance", "okx", "all"],
           default: "hyperliquid",
-          description: "Venue scope: hyperliquid (default, Builder/Scale) or binance/okx/all (Scale live; Free 24h BTC/ETH preview).",
+          description: "Venue scope: hyperliquid (default, Builder/Scale live) or binance/okx/all (Scale live; 24h-delayed BTC/ETH preview on Free/Builder).",
         },
         include_spreads: {
           type: "boolean",
           description:
-            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; Scale live).",
+            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; Scale live; 24h-delayed BTC/ETH preview on Free/Builder).",
         },
       },
       required: ["coin"],
@@ -139,7 +139,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_positioning",
     description:
-      "Aggregated Hyperliquid whole-chain market-wide positioning and crowding across 357 main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for latest snapshot to save tokens; up to 24 (Free/Builder) or 96 (Scale) for hourly trend. 24h delayed on Free/keyless; live on Builder/Scale.",
+      "Aggregated Hyperliquid whole-chain market-wide positioning and crowding across 357 main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for latest snapshot to save tokens; up to 24 (Free/Builder) or 96 (Scale) for hourly trend. 24h delayed on Free/keyless; nightly hourly chain levels on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -262,7 +262,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_cex_context",
     description:
-      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free; live on Scale ($199/mo).",
+      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless and Builder; live (updated every 3-10 min) on Scale ($199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -498,10 +498,14 @@ function summarize(toolName, data) {
     case "cohorra_hl_levels": {
       const mark = data.ladder?.mark_px ?? data.hours?.at(-1)?.mark_px;
       const near = data.ladder?.near_mark_summary;
+      const w2 = near?.withheld_bands_within_2pct?.total ?? 0;
+      const w5 = near?.withheld_bands_within_5pct?.total ?? 0;
+      const w2Note = w2 > 0 ? ` (excludes ${w2} withheld band(s) <5 wallets)` : "";
+      const w5Note = w5 > 0 ? ` (excludes ${w5} withheld band(s) <5 wallets)` : "";
       return [
         `Hyperliquid liquidation levels for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}, mark ${mark ?? "—"})`,
-        `Near-mark <=2%: longs ${fmtUsd(near?.long_within_2pct_usd)} | shorts ${fmtUsd(near?.short_within_2pct_usd)}`,
-        `Near-mark <=5%: longs ${fmtUsd(near?.long_within_5pct_usd)} | shorts ${fmtUsd(near?.short_within_5pct_usd)}`,
+        `Near-mark <=2%: longs ${fmtUsd(near?.long_within_2pct_usd)} | shorts ${fmtUsd(near?.short_within_2pct_usd)}${w2Note}`,
+        `Near-mark <=5%: longs ${fmtUsd(near?.long_within_5pct_usd)} | shorts ${fmtUsd(near?.short_within_5pct_usd)}${w5Note}`,
         `Ladder bands returned: ${data.ladder?.rows?.length ?? 0}; hourly snapshots: ${data.hours_returned ?? 0}`,
       ].join("\n");
     }
@@ -544,6 +548,9 @@ function summarize(toolName, data) {
           }
         }
         lines.push(`  +${h.horizon_min}m: q10 ${h.q10 ?? "—"} | q50 ${h.q50 ?? "—"} | q90 ${h.q90 ?? "—"}${cal}${odds}`);
+      }
+      if (Array.isArray(data.withheld_horizons_min) && data.withheld_horizons_min.length > 0) {
+        lines.push(`  Withheld horizons (min): ${data.withheld_horizons_min.join(", ")}`);
       }
       return lines.join("\n");
     }

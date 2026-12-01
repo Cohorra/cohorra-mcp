@@ -228,9 +228,25 @@ export class CohorraClient {
       return JSON.parse(raw);
     } catch (err) {
       if (err?.code === "ENOENT") {
-        throw new CohorraApiError(`No fixture file found for ${name}`, { status: 404, code: "not_found" });
+        throw new CohorraApiError(`No fixture file found for ${name}`, { status: 404, code: "fixture_not_found" });
       }
       throw new CohorraApiError(`Failed reading fixture ${name}: ${err?.message ?? err}`, { code: "fixture_error" });
+    }
+  }
+
+  async _readCoinFixture(base, coin) {
+    const slug = coin.toLowerCase().replaceAll(":", "_");
+    const filename = `${base}_${slug}.json`;
+    try {
+      return await this._readFixture(filename);
+    } catch (err) {
+      if (err instanceof CohorraApiError && err.code === "fixture_not_found") {
+        throw new CohorraApiError(
+          `No fixture bundled for ${coin} (${filename}). Offline fixtures mode only bundles BTC sample fixtures; pass coin="BTC" or connect to the live API for ${coin}.`,
+          { status: 404, code: "fixture_not_found" },
+        );
+      }
+      throw err;
     }
   }
 
@@ -243,7 +259,7 @@ export class CohorraClient {
 
   async fetchLevels(coin, hours, { asOf = "" } = {}) {
     if (this.mode === "fixtures") {
-      return this._readFixture(`hl_levels_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+      return this._readCoinFixture("hl_levels", coin);
     }
     const qs = new URLSearchParams({ coin, hours: String(hours) });
     if (asOf) qs.set("as_of", asOf);
@@ -260,7 +276,7 @@ export class CohorraClient {
 
   async fetchRange(coin, timeframe) {
     if (this.mode === "fixtures") {
-      return this._readFixture(`range_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+      return this._readCoinFixture("range", coin);
     }
     const qs = new URLSearchParams({ coin, timeframe });
     return this._getJson(`${this.apiUrl}/v1/data/range?${qs}`, this._apiHeaders(), 60_000);
@@ -268,7 +284,7 @@ export class CohorraClient {
 
   async fetchFundingForecast(coin, { venue = "hyperliquid", includeSpreads = undefined } = {}) {
     if (this.mode === "fixtures") {
-      return this._readFixture(`funding_forecast_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+      return this._readCoinFixture("funding_forecast", coin);
     }
     const qs = new URLSearchParams({ coin });
     if (venue && venue !== "hyperliquid") qs.set("venue", venue);
@@ -282,7 +298,7 @@ export class CohorraClient {
 
   async fetchPositioning(coin, hours, { asOf = "" } = {}) {
     if (this.mode === "fixtures") {
-      return this._readFixture(`hl_positioning_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+      return this._readCoinFixture("hl_positioning", coin);
     }
     const qs = new URLSearchParams({ coin, hours: String(hours) });
     if (asOf) qs.set("as_of", asOf);
@@ -291,7 +307,7 @@ export class CohorraClient {
 
   async fetchBookWalls(coin) {
     if (this.mode === "fixtures") {
-      return this._readFixture(`hl_book_walls_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+      return this._readCoinFixture("hl_book_walls", coin);
     }
     const qs = new URLSearchParams({ coin });
     return this._getJson(`${this.apiUrl}/v1/data/hl/book-walls?${qs}`, this._apiHeaders(), 30_000);
@@ -299,7 +315,7 @@ export class CohorraClient {
 
   async fetchOrderCost(coin, side = "") {
     if (this.mode === "fixtures") {
-      return this._readFixture(`hl_order_cost_${coin.toLowerCase().replaceAll(":", "_")}.json`);
+      return this._readCoinFixture("hl_order_cost", coin);
     }
     const qs = new URLSearchParams({ coin });
     if (side) qs.set("side", side);
@@ -316,7 +332,7 @@ export class CohorraClient {
 
   async fetchDexFunding({ coin = "", venue = "", view = "", minOiUsd = null, limit = null } = {}) {
     if (this.mode === "fixtures") {
-      return this._readFixture("dex_funding_btc.json");
+      return coin ? this._readCoinFixture("dex_funding", coin) : this._readFixture("dex_funding_btc.json");
     }
     const qs = new URLSearchParams();
     if (coin) qs.set("coin", coin);
@@ -330,7 +346,7 @@ export class CohorraClient {
 
   async fetchCexContext(coin = "") {
     if (this.mode === "fixtures") {
-      return this._readFixture("cex_context_btc.json");
+      return coin ? this._readCoinFixture("cex_context", coin) : this._readFixture("cex_context_btc.json");
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/cex/context${qs}`, this._apiHeaders(), 60_000);
@@ -338,7 +354,7 @@ export class CohorraClient {
 
   async fetchOptionsRegime(coin = "") {
     if (this.mode === "fixtures") {
-      return this._readFixture("options_regime_btc.json");
+      return coin ? this._readCoinFixture("options_regime", coin) : this._readFixture("options_regime_btc.json");
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/options/regime${qs}`, this._apiHeaders(), 60_000);
@@ -346,7 +362,7 @@ export class CohorraClient {
 
   async fetchHlFlowRegime(coin = "") {
     if (this.mode === "fixtures") {
-      return this._readFixture("hl_flow_regime_btc.json");
+      return coin ? this._readCoinFixture("hl_flow_regime", coin) : this._readFixture("hl_flow_regime_btc.json");
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/hl/flow-regime${qs}`, this._apiHeaders(), 60_000);
@@ -354,7 +370,7 @@ export class CohorraClient {
 
   async fetchHlFillForecast(coin = "", side = "") {
     if (this.mode === "fixtures") {
-      return this._readFixture("hl_fill_forecast_btc.json");
+      return coin ? this._readCoinFixture("hl_fill_forecast", coin) : this._readFixture("hl_fill_forecast_btc.json");
     }
     const qs = new URLSearchParams();
     if (coin) qs.set("coin", coin);
@@ -365,7 +381,7 @@ export class CohorraClient {
 
   async fetchRegimeState(coin = "") {
     if (this.mode === "fixtures") {
-      return this._readFixture("regime_state_btc.json");
+      return coin ? this._readCoinFixture("regime_state", coin) : this._readFixture("regime_state_btc.json");
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/regime/state${qs}`, this._apiHeaders(), 60_000);

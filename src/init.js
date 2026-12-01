@@ -12,6 +12,14 @@ export const DEFAULT_API_URL = "https://edge.cohorra.com";
 export const VALID_CLIENTS = ["all", "claude-desktop", "claude-code", "cursor", "codex", "omp"];
 const API_KEY_SHAPE = /^ck_live_[A-Za-z0-9_-]{32,64}$/;
 
+export class InitAbortedError extends Error {
+  constructor(message = "Cancelled by user") {
+    super(message);
+    this.name = "InitAbortedError";
+    this.exitCode = 130;
+  }
+}
+
 export function parseInitArgs(argv, env = process.env) {
   const opts = {
     key: env.COHORRA_API_KEY || "",
@@ -156,35 +164,33 @@ export function tomlEscape(str) {
     .replace(/[\x00-\x1f\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
-function parseTomlTablePath(trimmed) {
-  if (!trimmed.startsWith("[")) return null;
-  const isArrayTable = trimmed.startsWith("[[");
-  let i = isArrayTable ? 2 : 1;
-  const len = trimmed.length;
+function parseTomlDottedKey(str, startIdx) {
+  let i = startIdx;
+  const len = str.length;
   const segments = [];
 
   const skipWs = () => {
-    while (i < len && (trimmed[i] === " " || trimmed[i] === "\t")) i++;
+    while (i < len && (str[i] === " " || str[i] === "\t")) i++;
   };
 
   skipWs();
   while (i < len) {
     let seg;
-    const ch = trimmed[i];
+    const ch = str[i];
     if (ch === '"') {
       i++;
       let out = "";
       let closed = false;
       while (i < len) {
-        if (trimmed[i] === "\\" && i + 1 < len) {
-          out += trimmed[i + 1];
+        if (str[i] === "\\" && i + 1 < len) {
+          out += str[i + 1];
           i += 2;
-        } else if (trimmed[i] === '"') {
+        } else if (str[i] === '"') {
           i++;
           closed = true;
           break;
         } else {
-          out += trimmed[i++];
+          out += str[i++];
         }
       }
       if (!closed) return null;
@@ -192,19 +198,19 @@ function parseTomlTablePath(trimmed) {
     } else if (ch === "'") {
       i++;
       const start = i;
-      while (i < len && trimmed[i] !== "'") i++;
+      while (i < len && str[i] !== "'") i++;
       if (i >= len) return null;
-      seg = trimmed.slice(start, i);
+      seg = str.slice(start, i);
       i++;
     } else {
       const start = i;
-      while (i < len && /[A-Za-z0-9_-]/.test(trimmed[i])) i++;
+      while (i < len && /[A-Za-z0-9_-]/.test(str[i])) i++;
       if (i === start) return null;
-      seg = trimmed.slice(start, i);
+      seg = str.slice(start, i);
     }
     segments.push(seg);
     skipWs();
-    if (i < len && trimmed[i] === ".") {
+    if (i < len && str[i] === ".") {
       i++;
       skipWs();
       if (i >= len) return null;
@@ -214,29 +220,136 @@ function parseTomlTablePath(trimmed) {
   }
 
   if (segments.length === 0) return null;
+  return { segments, nextIdx: i };
+}
+
+function parseTomlTablePath(trimmed) {
+  if (!trimmed.startsWith("[")) return null;
+  const isArrayTable = trimmed.startsWith("[[");
+  const parsed = parseTomlDottedKey(trimmed, isArrayTable ? 2 : 1);
+  if (!parsed) return null;
+  let i = parsed.nextIdx;
+  const len = trimmed.length;
   const close = isArrayTable ? "]]" : "]";
   if (!trimmed.startsWith(close, i)) return null;
   i += close.length;
-  skipWs();
+  while (i < len && (trimmed[i] === " " || trimmed[i] === "\t")) i++;
   if (i < len && trimmed[i] !== "#") return null;
-  return segments;
+  return parsed.segments;
+}
+
+function parseTomlAssignment(trimmed) {
+  if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("[")) return null;
+  const parsed = parseTomlDottedKey(trimmed, 0);
+  if (!parsed) return null;
+  let i = parsed.nextIdx;
+  const len = trimmed.length;
+  while (i < len && (trimmed[i] === " " || trimmed[i] === "\t")) i++;
+  if (i >= len || trimmed[i] !== "=") return null;
+  return { keyPath: parsed.segments, rhs: trimmed.slice(i + 1) };
+}
+
+function advanceTomlValueState(segment, state) {
+  let i = 0;
+  const len = segment.length;
+  while (i < len) {
+    if (state.tripleQuote === '"""') {
+      if (segment[i] === "\\" && i + 1 < len) {
+        i += 2;
+      } else if (segment.startsWith('"""', i)) {
+        state.tripleQuote = null;
+        i += 3;
+      } else {
+        i++;
+      }
+      continue;
+    }
+    if (state.tripleQuote === "'''") {
+      if (segment.startsWith("'''", i)) {
+        state.tripleQuote = null;
+        i += 3;
+      } else {
+        i++;
+      }
+      continue;
+    }
+    const ch = segment[i];
+    if (ch === "#") break;
+    if (segment.startsWith('"""', i)) {
+      state.tripleQuote = '"""';
+      i += 3;
+    } else if (segment.startsWith("'''", i)) {
+      state.tripleQuote = "'''";
+      i += 3;
+    } else if (ch === '"') {
+      i++;
+      while (i < len) {
+        if (segment[i] === "\\" && i + 1 < len) {
+          i += 2;
+        } else if (segment[i] === '"') {
+          i++;
+          break;
+        } else {
+          i++;
+        }
+      }
+    } else if (ch === "'") {
+      i++;
+      while (i < len && segment[i] !== "'") i++;
+      if (i < len) i++;
+    } else if (ch === "{" || ch === "[") {
+      state.depth += 1;
+      i++;
+    } else if (ch === "}" || ch === "]") {
+      if (state.depth > 0) state.depth -= 1;
+      i++;
+    } else {
+      i++;
+    }
+  }
+  return state.depth > 0 || state.tripleQuote !== null;
+}
+
+function isCohorraMcpPath(pathSegments) {
+  return pathSegments.length >= 2 && pathSegments[0] === "mcp_servers" && pathSegments[1] === "cohorra";
 }
 
 export function mergeCodexToml(existingText, { url, key }) {
   const mcpUrl = `${url}/v1/data/mcp`;
   const lines = (existingText || "").replace(/\r\n/g, "\n").split("\n");
   const kept = [];
-  let skipping = false;
+  let currentTable = [];
+  let skippingTable = false;
+  let skippingValue = false;
+  const valueState = { depth: 0, tripleQuote: null };
+
   for (const line of lines) {
+    if (skippingValue) {
+      skippingValue = advanceTomlValueState(line, valueState);
+      continue;
+    }
     const trimmed = line.trim();
     const headerPath = parseTomlTablePath(trimmed);
     if (headerPath) {
-      skipping =
-        headerPath.length >= 2 &&
-        headerPath[0] === "mcp_servers" &&
-        headerPath[1] === "cohorra";
+      currentTable = headerPath;
+      skippingTable = isCohorraMcpPath(headerPath);
+      if (!skippingTable) kept.push(line);
+      continue;
     }
-    if (!skipping) kept.push(line);
+    if (skippingTable) {
+      continue;
+    }
+    const assign = parseTomlAssignment(trimmed);
+    if (assign) {
+      const fullPath = [...currentTable, ...assign.keyPath];
+      if (isCohorraMcpPath(fullPath)) {
+        valueState.depth = 0;
+        valueState.tripleQuote = null;
+        skippingValue = advanceTomlValueState(assign.rhs, valueState);
+        continue;
+      }
+    }
+    kept.push(line);
   }
   while (kept.length > 0 && kept[kept.length - 1].trim() === "") kept.pop();
 
@@ -258,14 +371,29 @@ function ensurePrivateMode(filePath, platform) {
   }
 }
 
-export function applyConfigUpdate(target, { url, key, dryRun = false, now = new Date(), platform = process.platform }) {
+export function prepareConfigUpdate(target, { url, key }) {
   const existed = existsSync(target.configPath);
   const existingText = existed ? readFileSync(target.configPath, "utf8") : "";
-  const nextText =
-    target.format === "toml-http"
-      ? mergeCodexToml(existingText, { url, key })
-      : mergeJsonConfig(existingText, target.format, { url, key });
-  const changed = nextText !== existingText;
+  let nextText;
+  try {
+    nextText =
+      target.format === "toml-http"
+        ? mergeCodexToml(existingText, { url, key })
+        : mergeJsonConfig(existingText, target.format, { url, key });
+  } catch (err) {
+    throw new Error(`Failed to prepare ${target.label} config (${target.configPath}): ${err?.message ?? err}`);
+  }
+  return {
+    target,
+    existed,
+    existingText,
+    nextText,
+    changed: nextText !== existingText,
+  };
+}
+
+export function commitConfigUpdate(plan, { dryRun = false, now = new Date(), platform = process.platform } = {}) {
+  const { target, existed, existingText, nextText, changed } = plan;
   let backupPath = null;
 
   if (!dryRun && changed) {
@@ -302,54 +430,106 @@ export function applyConfigUpdate(target, { url, key, dryRun = false, now = new 
   };
 }
 
+export function applyConfigUpdate(target, { url, key, dryRun = false, now = new Date(), platform = process.platform }) {
+  const plan = prepareConfigUpdate(target, { url, key });
+  return commitConfigUpdate(plan, { dryRun, now, platform });
+}
+
 export async function promptMaskedKey({ input = process.stdin, output = process.stdout } = {}) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     output.write("Enter COHORRA_API_KEY (or press Enter for keyless 24h-delayed Free tier): ");
+    let settled = false;
+
     if (!input.isTTY) {
       let buf = "";
+      const cleanup = () => {
+        input.off("data", onData);
+        input.off("end", onEnd);
+        input.pause?.();
+      };
       const onData = (chunk) => {
-        buf += chunk.toString("utf8");
-        const nl = buf.indexOf("\n");
+        if (settled) return;
+        const s = chunk.toString("utf8");
+        if (s.includes("\u0003") || s.includes("\u0004")) {
+          settled = true;
+          cleanup();
+          output.write("\n");
+          reject(new InitAbortedError("Cancelled by user"));
+          return;
+        }
+        buf += s;
+        const nl = buf.search(/[\r\n]/);
         if (nl !== -1) {
-          input.off("data", onData);
-          input.pause();
+          settled = true;
+          cleanup();
           resolve(buf.slice(0, nl).trim());
         }
       };
+      const onEnd = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        output.write("\n");
+        reject(new InitAbortedError("Cancelled (EOF)"));
+      };
       input.on("data", onData);
-      input.once("end", () => resolve(buf.trim()));
-      input.resume();
+      input.once("end", onEnd);
+      input.resume?.();
       return;
     }
 
     let value = "";
     const wasRaw = input.isRaw;
-    input.setRawMode(true);
-    input.resume();
-    const finish = (val) => {
+    input.setRawMode?.(true);
+    input.resume?.();
+
+    const cleanup = () => {
       input.off("data", onKey);
-      input.setRawMode(Boolean(wasRaw));
-      input.pause();
+      input.off("end", onEnd);
+      input.setRawMode?.(Boolean(wasRaw));
+      input.pause?.();
       output.write("\n");
+    };
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve(val.trim());
     };
+    const abort = (reason) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new InitAbortedError(reason));
+    };
+    const onEnd = () => abort("Cancelled (EOF)");
     const onKey = (buf) => {
-      const ch = buf.toString("utf8");
-      if (ch === "\r" || ch === "\n") {
-        finish(value);
-      } else if (ch === "\u0003") {
-        finish("");
-      } else if (ch === "\u007f" || ch === "\b") {
-        if (value.length > 0) {
-          value = value.slice(0, -1);
-          output.write("\b \b");
+      if (settled) return;
+      const chunk = buf.toString("utf8");
+      for (const ch of chunk) {
+        if (ch === "\u0003" || ch === "\u0004") {
+          abort("Cancelled by user");
+          return;
         }
-      } else {
-        value += ch;
-        output.write("*".repeat(ch.length));
+        if (ch === "\r" || ch === "\n") {
+          finish(value);
+          return;
+        }
+        if (ch === "\u007f" || ch === "\b") {
+          if (value.length > 0) {
+            value = value.slice(0, -1);
+            output.write("\b \b");
+          }
+          continue;
+        }
+        if (ch.charCodeAt(0) >= 0x20) {
+          value += ch;
+          output.write("*");
+        }
       }
     };
     input.on("data", onKey);
+    input.once("end", onEnd);
   });
 }
 
@@ -427,7 +607,15 @@ export async function runInit(
 
   let apiKey = opts.key;
   if (!opts.nonInteractive && !opts.keyExplicit && !apiKey) {
-    apiKey = await promptMaskedKey({ input, output });
+    try {
+      apiKey = await promptMaskedKey({ input, output });
+    } catch (err) {
+      if (err instanceof InitAbortedError) {
+        output.write("Cancelled — no files were modified.\n");
+        return { exitCode: 130, aborted: true, results: [], verification: null };
+      }
+      throw err;
+    }
     if (apiKey && !API_KEY_SHAPE.test(apiKey)) {
       throw new Error("Invalid API key format (expected ck_live_... or empty for keyless 24h-delayed Free tier)");
     }
@@ -443,9 +631,12 @@ export async function runInit(
     return { exitCode: 0, results: [], verification: null };
   }
 
+  // Pre-validate and prepare all selected targets in memory before modifying any file on disk.
+  const plans = selected.map((target) => prepareConfigUpdate(target, { url: opts.url, key: apiKey }));
+
   const results = [];
-  for (const target of selected) {
-    const r = applyConfigUpdate(target, { url: opts.url, key: apiKey, dryRun: opts.dryRun, now, platform });
+  for (const plan of plans) {
+    const r = commitConfigUpdate(plan, { dryRun: opts.dryRun, now, platform });
     results.push(r);
     const verb = opts.dryRun
       ? r.changed

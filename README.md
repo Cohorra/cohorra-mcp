@@ -10,7 +10,7 @@ Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installe
 npx -y @cohorra/mcp@latest init
 ```
 
-- Press **Enter** for keyless Free access — includes **24h-delayed whole-chain levels & positioning** (all 357 perps), a **24h-delayed `BTC` & `ETH` preview** across all 12 forecast, options, execution, regime, and cross-venue tools, and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://cohorra.com/data for live real-time (`<60s`) **Builder (`$79/mo`, personal non-commercial license)** or **Scale (`$199/mo`, commercial license)** coverage.
+- Press **Enter** for keyless Free access — includes **24h-delayed whole-chain levels & positioning** (all 357 perps), a **24h-delayed `BTC` & `ETH` preview** across all 12 forecast, options, execution, regime, and cross-venue tools, and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://cohorra.com/data for live **Builder (`$79/mo`, personal non-commercial license)** or **Scale (`$199/mo`, commercial license)** coverage (updated every 3–10 min for live models/book/DEX/CEX; hourly funding forecasts; nightly hourly chain levels).
 - Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
 - Auto-detects and configures **Claude Desktop** (`npx -y @cohorra/mcp@latest` so restarts auto-update to new releases), **Claude Code**, **Cursor**, **`omp`**, and **Codex** (direct hosted HTTP MCP for instant updates), backing up every modified file first and setting `0600` permissions on Unix.
 - Runs a live connection check right after writing config.
@@ -26,21 +26,23 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 
 | Tool | Coverage | Free / Keyless | Builder (`$79`) | Scale (`$199`) | Description |
 |---|---|---|---|---|---|
-| `cohorra_scorecard` | All model feeds | Live | Live | Live | Rolling verification scorecard & automatic circuit-breaker status |
-| `cohorra_hl_levels` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`, 24h) | Live (`<60s`, 96h) | Whole-chain HL liquidation levels (`>=5` wallet floor) |
-| `cohorra_hl_positioning` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`, 24h) | Live (`<60s`, 96h) | Aggregated HL market-wide positioning & crowding |
-| `cohorra_dex_funding` | 960+ coins across 6 perp DEXs | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) + arb spreads | Live (`<60s`) + arb spreads | Normalized 8h funding & single-sided OI across Hyperliquid, Lighter, Paradex, dYdX, Extended & Aster |
-| `cohorra_options_regime` | 5 coins (`BTC`/`ETH`/`SOL`/`XRP`/`DOGE` across OKX/Bybit/Binance) | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Black-76 dealer GEX, gamma flip & walls, 7d–90d IV term, 25d skew, VRP, 24h 80% move band & US spot ETF flows |
-| `cohorra_hl_flow_regime` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 5m execution-toxicity regime (`0–100`), anonymized unique-wallet surge (`>=5` floor), breadth, HHI & whale/retail flow |
-| `cohorra_hl_fill_forecast` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated passive limit fill odds (`1m`/`5m`/`15m` across `1–20 bps`) & post-fill 5m run-over risk (`>=5/10/20 bps`) |
-| `cohorra_regime_state` | 14 liquid HL crypto perps + US macro calendar | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 4h volatility & stress regime (`calm_pin`, `trending_orderly`, `elevated_chop`, `stressed_expansion`), options overlay & CPI/Jobs/FOMC proximity |
-| `cohorra_hl_cascade` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 30m forced-liquidation estimates (`+/-1%`, `+/-2%`) + forward scorecard |
-| `cohorra_funding_forecast` | 13 perps (HL + Binance + OKX) | 24h delayed (`BTC`/`ETH`) | Live HL (`3h`, `8h`) | Live HL + Binance + OKX + 8h/24h arb spreads | Probabilistic funding forecast & sign-flip odds |
-| `cohorra_cex_context` | 14 liquid crypto coins (HL + Binance + Bybit + OKX) | 24h delayed (`BTC`/`ETH`) | — (`Scale`) | Live (`<60s`) | Derived OI-weighted funding, HL-vs-CEX spread, OI share %, spot-perp basis & aggregate liq pressure |
-| `cohorra_range` | 33 markets (crypto + HIP-3) | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated forecast fan (`5m`/`15m`/`1h`/`4h`), target-price odds & empirical coverage |
-| `cohorra_hl_book_walls` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. |
-| `cohorra_hl_order_cost` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Precomputed market-order cost ladders (`$50K–$5M`, buy/sell, HIP-3 excluded) + 30s replenishment |
-| `cohorra_hl_wallet_groups` | ~290+ HL perps (`experimental`) | 24h delayed preview | Live (`<60s`) | Live (`<60s`) | Anonymized co-trading cohorts (`>=5` wallets, zero addresses); descriptive only |
+| `cohorra_scorecard` | 6 graded model feeds | Live | Live | Live | Rolling verification scorecard across 6 graded models (`hl_cascade`, `range`, `hl_book_walls`, `hl_funding_forecast`, `hl_order_cost`, experimental `hl_wallet_groups`) & automatic circuit-breaker status |
+| `cohorra_hl_levels` | 357 main & HIP-3 perps | 24h delayed | Nightly hourly (24h) | Nightly hourly (96h) | Whole-chain HL liquidation levels (`>=5` wallet floor) |
+| `cohorra_hl_positioning` | 357 main & HIP-3 perps | 24h delayed | Nightly hourly (24h) | Nightly hourly (96h) | Aggregated HL market-wide positioning & crowding |
+| `cohorra_dex_funding` | 960+ coins across 6 perp DEXs | 24h delayed (`BTC`/`ETH`) | Live (3–10m) + arb spreads | Live (3–10m) + arb spreads | Normalized 8h funding & single-sided OI across Hyperliquid, Lighter, Paradex, dYdX, Extended & Aster |
+| `cohorra_options_regime` | 5 coins (`BTC`/`ETH`/`SOL`/`XRP`/`DOGE` across OKX/Bybit/Binance) | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Black-76 dealer GEX, gamma flip & walls, 7d–90d IV term, 25d skew, VRP, 24h 80% move band & US spot ETF flows |
+| `cohorra_hl_flow_regime` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Calibrated 5m execution-toxicity regime (`0–100`), anonymized unique-wallet surge (`>=5` floor), breadth, HHI & whale/retail flow |
+| `cohorra_hl_fill_forecast` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Calibrated passive limit fill odds (`1m`/`5m`/`15m` across `1–20 bps`) & post-fill 5m run-over risk (`>=5/10/20 bps`) |
+| `cohorra_regime_state` | 14 liquid HL crypto perps + US macro calendar | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Calibrated 4h volatility & stress regime (`calm_pin`, `trending_orderly`, `elevated_chop`, `stressed_expansion`), options overlay & CPI/Jobs/FOMC proximity |
+| `cohorra_hl_cascade` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Calibrated 30m forced-liquidation estimates (`+/-1%`, `+/-2%`) + forward scorecard |
+| `cohorra_funding_forecast` | 13 perps (HL + Binance + OKX) | 24h delayed (`BTC`/`ETH`) | Live HL (hourly, `3h`/`8h`) + 24h `BTC`/`ETH` multi-venue preview | Live HL + Binance + OKX (hourly) + 8h/24h arb spreads | Probabilistic funding forecast & sign-flip odds |
+| `cohorra_cex_context` | 14 liquid crypto coins (HL + Binance + Bybit + OKX) | 24h delayed (`BTC`/`ETH`) | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Derived OI-weighted funding, HL-vs-CEX spread, OI share %, spot-perp basis & aggregate liq pressure |
+| `cohorra_range` | 33 markets (crypto + HIP-3) | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Calibrated forecast fan (`5m`/`15m`/`1h`/`4h`), target-price odds & empirical coverage |
+| `cohorra_hl_book_walls` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. |
+| `cohorra_hl_order_cost` | 10 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (3–10m) | Live (3–10m) | Precomputed market-order cost ladders (`$50K–$5M`, buy/sell, HIP-3 excluded) + 30s replenishment |
+| `cohorra_hl_wallet_groups` | ~290+ HL perps (`experimental`) | 24h delayed preview | Live (3–10m) | Live (3–10m) | Anonymized co-trading cohorts (`>=5` wallets, zero addresses); descriptive only |
+
+**Refresh Cadence:** Updated every 3–10 min for live models/book/DEX/CEX; hourly funding forecasts; nightly hourly chain levels (`cohorra_hl_levels` / `cohorra_hl_positioning`). Builder also receives 24h-delayed `BTC`/`ETH` previews on Scale-only endpoints (`cohorra_cex_context` and multi-venue/spreads on `cohorra_funding_forecast`). Always inspect `as_of` and `delay_hours`.
 
 **Data License:** **Builder (`$79/mo`)** is licensed for **personal, non-commercial use only**; **Scale (`$199/mo`)** includes a **commercial license**. Full plan details at https://cohorra.com/data and API terms at https://cohorra.com/legal/terms.
 

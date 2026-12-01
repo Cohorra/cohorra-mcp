@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -16,6 +18,8 @@ import {
   normalizeCascade,
   normalizeCoin,
   normalizeFundingForecast,
+  normalizeLevels,
+  normalizeRange,
   priceChanceFromQuantiles,
 } from "../src/index.js";
 
@@ -1073,4 +1077,199 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.match(readme, /Builder\s*\(`\$79\/mo`, personal non-commercial license\)/i);
   assert.match(readme, /Scale\s*\(`\$199\/mo`, commercial license\)/i);
   assert.doesNotMatch(readme, /Builder\s*\([^)]*(?<!non-)commercial/i);
+
+  // Zero misleading <60s freshness claims or internal wallet_track_record leaks across shipped files.
+  const serverJson = fs.readFileSync(path.join(PKG_ROOT, "server.json"), "utf8");
+  for (const [label, body] of [
+    ["README.md", readme],
+    ["server.json", serverJson],
+    ["SERVER_INSTRUCTIONS", SERVER_INSTRUCTIONS],
+    ...fs.readdirSync(srcDir).map((f) => [f, fs.readFileSync(path.join(srcDir, f), "utf8")]),
+    ...fs.readdirSync(FIXTURES_DIR).map((f) => [f, fs.readFileSync(path.join(FIXTURES_DIR, f), "utf8")]),
+  ]) {
+    assert.equal(body.includes("<60s"), false, `${label} must not claim <60s freshness`);
+    assert.equal(body.includes("wallet_track_record"), false, `${label} must not leak wallet_track_record`);
+  }
+
+  // Schema alignment: include_spreads has no default: true; min_oi_usd defaults to 1000000.
+  const ffSpec = TOOL_SPECS.find((t) => t.name === "cohorra_funding_forecast");
+  assert.equal("default" in ffSpec.inputSchema.properties.include_spreads, false);
+  const dexSpec = TOOL_SPECS.find((t) => t.name === "cohorra_dex_funding");
+  assert.equal(dexSpec.inputSchema.properties.min_oi_usd.default, 1000000);
+});
+
+test("normalizeLevels tracks privacy-withheld bands instead of treating null as $0 and preserves missing_band", async () => {
+  // 1. Bundled BTC fixture omits 0-0.5 on both sides (null in hours) and carries missing_band.
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+  const btcLevels = await callTool(client, "cohorra_hl_levels", { coin: "BTC", hours: 1 });
+  const near = btcLevels.structuredContent.ladder.near_mark_summary;
+  assert.equal(near.long_within_2pct_usd, 16700000);
+  assert.equal(near.short_within_2pct_usd, 6205000);
+  assert.deepEqual(near.withheld_bands_within_2pct, { long: 1, short: 1, total: 2 });
+  assert.deepEqual(near.withheld_bands_within_5pct, { long: 1, short: 1, total: 2 });
+  assert.equal(near.partial_due_to_withheld_bands, true);
+  assert.match(btcLevels.structuredContent.missing_band, /fewer than 5 wallets/i);
+  assert.match(btcLevels.content[0].text, /excludes 2 withheld band\(s\)/);
+
+  // 2. Explicit null rows inside ladder.rows: never collapsed to $0; all-null returns null total with withheld count.
+  const explicitNulls = normalizeLevels(
+    {
+      coin: "ETH",
+      state: "ok",
+      missing_band: "Withheld <5 wallets.",
+      ladder: {
+        mark_px: 3000,
+        rows: [
+          { side: "long", band: "0-0.5", notional_usd: null, wallets: null },
+          { side: "long", band: "0.5-1", notional_usd: null, wallets: null },
+          { side: "long", band: "1-2", notional_usd: null, wallets: null },
+          { side: "long", band: "2-3", notional_usd: 500000, wallets: 12 },
+          { side: "short", band: "0-0.5", notional_usd: 100000, wallets: 7 },
+          { side: "short", band: "0.5-1", notional_usd: null, wallets: null },
+          { side: "short", band: "1-2", notional_usd: 200000, wallets: 9 },
+        ],
+      },
+      hours: [],
+    },
+    { coin: "ETH", hours: 1 },
+  );
+  assert.equal(explicitNulls.missing_band, "Withheld <5 wallets.");
+  assert.equal(explicitNulls.ladder.near_mark_summary.long_within_2pct_usd, null);
+  assert.equal(explicitNulls.ladder.near_mark_summary.short_within_2pct_usd, 300000);
+  assert.equal(explicitNulls.ladder.near_mark_summary.long_within_5pct_usd, 500000);
+  assert.deepEqual(explicitNulls.ladder.near_mark_summary.withheld_bands_within_2pct, { long: 3, short: 1, total: 4 });
+  assert.deepEqual(explicitNulls.ladder.near_mark_summary.withheld_bands_within_5pct, { long: 3, short: 1, total: 4 });
+  assert.equal(explicitNulls.ladder.near_mark_summary.partial_due_to_withheld_bands, true);
+
+  // 3. Complete bands with zero nulls omit withheld caveat fields.
+  const complete = normalizeLevels(
+    {
+      coin: "BTC",
+      state: "ok",
+      bands: [
+        { band: "0-0.5", lo_pct: 0, hi_pct: 0.5 },
+        { band: "0.5-1", lo_pct: 0.5, hi_pct: 1 },
+        { band: "1-2", lo_pct: 1, hi_pct: 2 },
+        { band: "2-3", lo_pct: 2, hi_pct: 3 },
+        { band: "3-5", lo_pct: 3, hi_pct: 5 },
+      ],
+      ladder: {
+        mark_px: 60000,
+        rows: ["long", "short"].flatMap((side) =>
+          ["0-0.5", "0.5-1", "1-2", "2-3", "3-5"].map((band) => ({ side, band, notional_usd: 100000, wallets: 10 })),
+        ),
+      },
+      hours: [],
+    },
+    { coin: "BTC", hours: 1 },
+  );
+  assert.equal(complete.ladder.near_mark_summary.long_within_2pct_usd, 300000);
+  assert.equal(complete.ladder.near_mark_summary.long_within_5pct_usd, 500000);
+  assert.equal("withheld_bands_within_2pct" in complete.ladder.near_mark_summary, false);
+  assert.equal("withheld_bands_within_5pct" in complete.ladder.near_mark_summary, false);
+  assert.equal("partial_due_to_withheld_bands" in complete.ladder.near_mark_summary, false);
+});
+
+test("normalizeRange preserves withheld_horizons_min and withdrawn from Edge responses", async () => {
+  const raw = {
+    product: "cohorra_range",
+    coin: "SOL",
+    as_of: "2026-12-01T12:00:00Z",
+    by_timeframe: {
+      "1h": {
+        t0: "2026-12-01T12:00:00Z",
+        issued_at: "2026-12-01T12:00:30Z",
+        price: 180.5,
+        horizons_min: [60],
+        bands: { q10: [176], q25: [178], q50: [180.5], q75: [183], q90: [185] },
+        parts: [],
+        withheld_horizons_min: [240, 1440],
+        withdrawn: [{ h_min: 240, reason: "circuit_breaker" }],
+      },
+    },
+  };
+
+  const normalized = normalizeRange(raw, { coin: "SOL", timeframe: "1h" });
+  assert.deepEqual(normalized.withheld_horizons_min, [240, 1440]);
+  assert.deepEqual(normalized.withdrawn, [{ h_min: 240, reason: "circuit_breaker" }]);
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () => new Response(JSON.stringify(raw), { status: 200 }),
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  const res = await callTool(client, "cohorra_range", { coin: "SOL", timeframe: "1h" });
+  assert.deepEqual(res.structuredContent.withheld_horizons_min, [240, 1440]);
+  assert.deepEqual(res.structuredContent.withdrawn, [{ h_min: 240, reason: "circuit_breaker" }]);
+  assert.match(res.content[0].text, /Withheld horizons \(min\): 240, 1440/);
+});
+
+test("fixtures mode rejects missing non-BTC coins with honest 404 fixture_not_found instead of serving BTC data", async () => {
+  const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+
+  const perCoinTools = [
+    ["cohorra_hl_levels", { coin: "ETH" }],
+    ["cohorra_range", { coin: "SOL", timeframe: "1h" }],
+    ["cohorra_funding_forecast", { coin: "ETH" }],
+    ["cohorra_hl_positioning", { coin: "ETH" }],
+    ["cohorra_hl_book_walls", { coin: "SOL" }],
+    ["cohorra_hl_order_cost", { coin: "ETH" }],
+    ["cohorra_dex_funding", { coin: "ETH" }],
+    ["cohorra_cex_context", { coin: "SOL" }],
+    ["cohorra_options_regime", { coin: "ETH" }],
+    ["cohorra_hl_flow_regime", { coin: "SOL" }],
+    ["cohorra_hl_fill_forecast", { coin: "ETH" }],
+    ["cohorra_regime_state", { coin: "SOL" }],
+  ];
+
+  for (const [toolName, args] of perCoinTools) {
+    await assert.rejects(
+      () => callTool(client, toolName, args),
+      (err) => {
+        assert.ok(err instanceof CohorraApiError, `${toolName} should throw CohorraApiError`);
+        assert.equal(err.status, 404, `${toolName} should return 404`);
+        assert.equal(err.code, "fixture_not_found", `${toolName} should use fixture_not_found`);
+        assert.match(err.message, /only bundles BTC/i, `${toolName} should explain only BTC fixture is bundled`);
+        return true;
+      },
+    );
+  }
+
+  // Coinless tools and multi-coin hl_cascade continue working cleanly in fixtures mode.
+  const scorecard = await callTool(client, "cohorra_scorecard", {});
+  assert.equal(scorecard.structuredContent.status, "ok");
+
+  const cascadeEth = await callTool(client, "cohorra_hl_cascade", { coin: "ETH" });
+  assert.equal(cascadeEth.structuredContent.available, true);
+  assert.equal(cascadeEth.structuredContent.coin, "ETH");
+
+  const cascadeDoge = await callTool(client, "cohorra_hl_cascade", { coin: "DOGE" });
+  assert.equal(cascadeDoge.structuredContent.available, false);
+
+  const groups = await callTool(client, "cohorra_hl_wallet_groups", {});
+  assert.equal(groups.structuredContent.status, "experimental");
+
+  // When a per-coin fixture file exists in a custom fixtures directory, it is resolved cleanly.
+  const customDir = mkdtempSync(path.join(os.tmpdir(), "cohorra-mcp-fixtures-"));
+  try {
+    writeFileSync(
+      path.join(customDir, "dex_funding_eth.json"),
+      JSON.stringify({
+        product: "cohorra_dex_funding",
+        view: "coin",
+        coin: "ETH",
+        venues: { hyperliquid: { ok: true } },
+        by_venue: { hyperliquid: { bp_per_8h: 0.75, apr_pct: 8.21, oi_usd: 900000000 } },
+        best_spread: null,
+      }),
+    );
+    const customClient = new CohorraClient({ mode: "fixtures", fixturesDir: customDir });
+    const ethDex = await callTool(customClient, "cohorra_dex_funding", { coin: "ETH" });
+    assert.equal(ethDex.structuredContent.coin, "ETH");
+    assert.equal(ethDex.structuredContent.by_venue.hyperliquid.bp_per_8h, 0.75);
+  } finally {
+    rmSync(customDir, { recursive: true, force: true });
+  }
 });

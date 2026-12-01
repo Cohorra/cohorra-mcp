@@ -9,11 +9,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FIXTURES = path.resolve(__dirname, "..", "fixtures");
 
 function parseArgs(argv) {
+  const envFixtures = process.env.COHORRA_FIXTURES_DIR || process.env.COHORRA_MCP_FIXTURES || "";
+  const resolvedEnvFixtures =
+    envFixtures === "1" || envFixtures.toLowerCase() === "true" ? DEFAULT_FIXTURES : envFixtures;
   const opts = {
     mode: process.env.COHORRA_MODE || "api",
     apiUrl: process.env.COHORRA_API_URL || "https://edge.cohorra.com",
     apiKey: process.env.COHORRA_API_KEY || "",
-    fixturesDir: process.env.COHORRA_FIXTURES_DIR || "",
+    fixturesDir: resolvedEnvFixtures,
     help: false,
     version: false,
   };

@@ -73,16 +73,32 @@ function round4(n) {
   return Math.round(n * 10000) / 10000;
 }
 
-function sumBands(rows, side, bandNames) {
+const BANDS_2PCT = new Set(["0-0.5", "0.5-1", "1-2"]);
+const BANDS_5PCT = new Set(["0-0.5", "0.5-1", "1-2", "2-3", "3-5"]);
+
+function sumBands(rows, side, bandNames, knownBands = null) {
   let found = false;
   let total = 0;
+  let withheld = 0;
+  const seen = new Set();
   for (const r of rows) {
-    if (r.side === side && bandNames.has(r.band) && isFiniteNum(r.notional_usd)) {
+    if (r.side !== side || !bandNames.has(r.band)) continue;
+    seen.add(r.band);
+    if (isFiniteNum(r.notional_usd)) {
       total += r.notional_usd;
       found = true;
+    } else {
+      withheld += 1;
     }
   }
-  return found ? total : null;
+  if (knownBands && knownBands.size > 0) {
+    for (const b of bandNames) {
+      if (knownBands.has(b) && !seen.has(b)) {
+        withheld += 1;
+      }
+    }
+  }
+  return { total: found ? total : null, withheld };
 }
 
 export function normalizeLevels(raw, { coin, hours }) {
@@ -94,6 +110,7 @@ export function normalizeLevels(raw, { coin, hours }) {
         hi_pct: isFiniteNum(b.hi_pct) ? b.hi_pct : null,
       }))
     : [];
+  const knownBands = new Set(bands.map((b) => b.band));
 
   const allHours = Array.isArray(clean.hours) ? clean.hours : [];
   const slicedHours = allHours.slice(-hours).map((h) => ({
@@ -119,6 +136,13 @@ export function normalizeLevels(raw, { coin, hours }) {
           }))
       : [];
 
+    const long2 = sumBands(rows, "long", BANDS_2PCT, knownBands);
+    const short2 = sumBands(rows, "short", BANDS_2PCT, knownBands);
+    const long5 = sumBands(rows, "long", BANDS_5PCT, knownBands);
+    const short5 = sumBands(rows, "short", BANDS_5PCT, knownBands);
+    const withheld2Total = long2.withheld + short2.withheld;
+    const withheld5Total = long5.withheld + short5.withheld;
+
     ladder = {
       as_of: toIsoMs(clean.ladder.ts_ms ?? clean.ladder.hour_ms),
       height: isFiniteNum(clean.ladder.height) ? clean.ladder.height : null,
@@ -126,10 +150,29 @@ export function normalizeLevels(raw, { coin, hours }) {
       wallets_polled: isFiniteNum(clean.ladder.wallets_polled) ? clean.ladder.wallets_polled : null,
       ...(typeof clean.ladder.source === "string" ? { source: clean.ladder.source } : {}),
       near_mark_summary: {
-        long_within_2pct_usd: sumBands(rows, "long", new Set(["0-0.5", "0.5-1", "1-2"])),
-        short_within_2pct_usd: sumBands(rows, "short", new Set(["0-0.5", "0.5-1", "1-2"])),
-        long_within_5pct_usd: sumBands(rows, "long", new Set(["0-0.5", "0.5-1", "1-2", "2-3", "3-5"])),
-        short_within_5pct_usd: sumBands(rows, "short", new Set(["0-0.5", "0.5-1", "1-2", "2-3", "3-5"])),
+        long_within_2pct_usd: long2.total,
+        short_within_2pct_usd: short2.total,
+        long_within_5pct_usd: long5.total,
+        short_within_5pct_usd: short5.total,
+        ...(withheld2Total > 0
+          ? {
+              withheld_bands_within_2pct: {
+                long: long2.withheld,
+                short: short2.withheld,
+                total: withheld2Total,
+              },
+            }
+          : {}),
+        ...(withheld5Total > 0
+          ? {
+              withheld_bands_within_5pct: {
+                long: long5.withheld,
+                short: short5.withheld,
+                total: withheld5Total,
+              },
+            }
+          : {}),
+        ...(withheld2Total > 0 || withheld5Total > 0 ? { partial_due_to_withheld_bands: true } : {}),
       },
       rows,
     };
@@ -143,6 +186,7 @@ export function normalizeLevels(raw, { coin, hours }) {
     ...(typeof clean.reason === "string" ? { reason: clean.reason } : {}),
     as_of: toIsoMs(clean.as_of_ms) ?? (typeof clean.as_of === "string" ? clean.as_of : null),
     as_of_ms: isFiniteNum(clean.as_of_ms) ? clean.as_of_ms : null,
+    ...(typeof clean.missing_band === "string" ? { missing_band: clean.missing_band } : {}),
     bands,
     ladder,
     ...(typeof clean.ladder_note === "string" ? { ladder_note: clean.ladder_note } : {}),
@@ -309,6 +353,17 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
     return entry;
   });
 
+  const withheldHorizons = Array.isArray(tfDoc.withheld_horizons_min)
+    ? tfDoc.withheld_horizons_min.filter((x) => isFiniteNum(x))
+    : Array.isArray(clean.withheld_horizons_min)
+      ? clean.withheld_horizons_min.filter((x) => isFiniteNum(x))
+      : null;
+  const withdrawn = Array.isArray(tfDoc.withdrawn)
+    ? tfDoc.withdrawn
+    : Array.isArray(clean.withdrawn)
+      ? clean.withdrawn
+      : null;
+
   return {
     product: "cohorra_range",
     coin: clean.coin ?? coin,
@@ -319,6 +374,8 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
     t0: tfDoc.t0 ?? null,
     price: isFiniteNum(tfDoc.price) ? tfDoc.price : null,
     fan,
+    ...(withheldHorizons !== null ? { withheld_horizons_min: withheldHorizons } : {}),
+    ...(withdrawn !== null ? { withdrawn } : {}),
   };
 }
 
