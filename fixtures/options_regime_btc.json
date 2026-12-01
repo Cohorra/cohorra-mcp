@@ -1,0 +1,73 @@
+{
+  "product": "cohorra_options_regime",
+  "coin": "BTC",
+  "as_of_ms": 1796082000000,
+  "venues_included": ["binance", "bybit", "okx"],
+  "venues_off": [],
+  "spot": 66500.0,
+  "open_interest": {
+    "total_usd": 4250000000.0,
+    "call_oi": 38500.0,
+    "put_oi": 25400.0,
+    "put_call_oi_ratio": 0.6597,
+    "volume_24h_usd": 620000000.0,
+    "options_to_perp_oi_ratio": 0.312
+  },
+  "gamma": {
+    "convention": "dealer_long_call_short_put",
+    "net_gex_near_1pct_usd": 14500000.0,
+    "net_gex_all_1pct_usd": 21000000.0,
+    "abs_gex_near_1pct_usd": 68000000.0,
+    "gex_norm_near": 0.2132,
+    "regime": "positive_dampening",
+    "gamma_flip_px": 64800.0,
+    "gamma_flip_dist_bps": -255.6,
+    "call_wall_px": 70000.0,
+    "call_wall_dist_bps": 526.3,
+    "put_wall_px": 62000.0,
+    "put_wall_dist_bps": -676.7,
+    "corridor_width_pct": 12.03,
+    "near_max_pain_px": 66000.0
+  },
+  "volatility": {
+    "front_iv": 0.54,
+    "iv_7d": 0.52,
+    "iv_30d": 0.56,
+    "iv_60d": 0.58,
+    "iv_90d": 0.59,
+    "rv_24h": 0.44,
+    "rv_7d": 0.46,
+    "rv_30d": 0.5,
+    "vrp_7d": 0.06,
+    "vrp_30d": 0.06,
+    "vrp_regime": "rich_vol",
+    "term_slope_30_7": 0.04,
+    "term_structure": "contango",
+    "rr_25d_7d": -0.025,
+    "rr_25d_30d": -0.018,
+    "skew_regime": "balanced",
+    "bf_25d_7d": 0.015,
+    "bf_25d_30d": 0.018
+  },
+  "implied_move_24h": {
+    "iv_source": "iv_7d",
+    "expected_1sigma_pct": 2.72,
+    "expected_80_band_pct": 3.49,
+    "expected_80_low_px": 64179.15,
+    "expected_80_high_px": 68820.85,
+    "prob_move_ge_2pct": 0.4622,
+    "prob_move_ge_3pct": 0.2704
+  },
+  "etf_flows": {
+    "available": true,
+    "state": "live",
+    "newest_date": "2026-11-28",
+    "latest_market_usd": 145000000.0,
+    "sum_5d_market_usd": 520000000.0,
+    "streak_days": 3,
+    "direction": "inflow"
+  },
+  "tier": "builder",
+  "delayed": false,
+  "delay_hours": 0
+}

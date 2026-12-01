@@ -1,0 +1,75 @@
+{
+  "product": "cohorra_hl_fill_forecast",
+  "model_version": "fill_fc_v2",
+  "coin": "BTC",
+  "as_of_ms": 1796082000000,
+  "state": "live",
+  "mid": 66500.0,
+  "spread_bps": 0.3,
+  "bbo_imbalance": 0.08,
+  "expected_rv_5m_bps": 14.25,
+  "toxicity_regime": "calm",
+  "buy": [
+    {
+      "distance_bps": 1,
+      "limit_px": 66493.35,
+      "fill_prob_1m": 0.785,
+      "fill_prob_5m": 0.921,
+      "fill_prob_15m": 0.968,
+      "empirical_mean_as_5m_bps": 2.3,
+      "expected_as_p90_5m_bps": 20.56,
+      "prob_runover_5bps": 0.429,
+      "prob_runover_10bps": 0.312,
+      "prob_runover_20bps": 0.145,
+      "net_maker_edge_if_filled_bps": -1.3
+    },
+    {
+      "distance_bps": 5,
+      "limit_px": 66466.75,
+      "fill_prob_1m": 0.462,
+      "fill_prob_5m": 0.728,
+      "fill_prob_15m": 0.874,
+      "empirical_mean_as_5m_bps": 2.3,
+      "expected_as_p90_5m_bps": 20.56,
+      "prob_runover_5bps": 0.411,
+      "prob_runover_10bps": 0.299,
+      "prob_runover_20bps": 0.141,
+      "net_maker_edge_if_filled_bps": 2.7
+    }
+  ],
+  "sell": [
+    {
+      "distance_bps": 1,
+      "limit_px": 66506.65,
+      "fill_prob_1m": 0.791,
+      "fill_prob_5m": 0.924,
+      "fill_prob_15m": 0.97,
+      "empirical_mean_as_5m_bps": 2.3,
+      "expected_as_p90_5m_bps": 20.56,
+      "prob_runover_5bps": 0.429,
+      "prob_runover_10bps": 0.312,
+      "prob_runover_20bps": 0.145,
+      "net_maker_edge_if_filled_bps": -1.3
+    },
+    {
+      "distance_bps": 5,
+      "limit_px": 66533.25,
+      "fill_prob_1m": 0.471,
+      "fill_prob_5m": 0.734,
+      "fill_prob_15m": 0.879,
+      "empirical_mean_as_5m_bps": 2.3,
+      "expected_as_p90_5m_bps": 20.56,
+      "prob_runover_5bps": 0.411,
+      "prob_runover_10bps": 0.299,
+      "prob_runover_20bps": 0.141,
+      "net_maker_edge_if_filled_bps": 2.7
+    }
+  ],
+  "recommendation": {
+    "buy": { "action": "post_passive", "recommended_distance_bps": 5, "reason": "positive_expected_maker_edge" },
+    "sell": { "action": "post_passive", "recommended_distance_bps": 5, "reason": "positive_expected_maker_edge" }
+  },
+  "tier": "builder",
+  "delayed": false,
+  "delay_hours": 0
+}

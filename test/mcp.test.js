@@ -116,7 +116,7 @@ test("cohorra_range summary prints tail bounds instead of fake 10% point probabi
   assert.match(low.content[0].text, /P\(>20000\) >= 90\.0% \(below q10 tail\)/);
 });
 
-test("all 11 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
+test("all 15 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
   const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
 
   const scorecard = await callTool(client, "cohorra_scorecard", {});
@@ -186,6 +186,26 @@ test("all 11 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(cex.structuredContent.liquidation_pressure.window_1h_usd, 1081170.38);
   assert.equal(cex.structuredContent.crowd_positioning.blended_accounts_long_pct, 73.85);
   assert.match(cex.content[0].text, /Cross-venue consensus \(BTC\): total OI \$14\.26B \(HL share 15\.15%\), OI-weighted funding 0\.9143 bp\/8h, 24h liq \$185\.97M, crowd long 73\.85%/);
+
+  const opt = await callTool(client, "cohorra_options_regime", { coin: "BTC" });
+  assert.equal(opt.structuredContent.product, "cohorra_options_regime");
+  assert.equal(opt.structuredContent.gamma.regime, "positive_dampening");
+  assert.match(opt.content[0].text, /Options regime \(BTC\): GEX positive_dampening/);
+
+  const flow = await callTool(client, "cohorra_hl_flow_regime", { coin: "BTC" });
+  assert.equal(flow.structuredContent.product, "cohorra_hl_flow_regime");
+  assert.equal(flow.structuredContent.toxicity.regime, "calm");
+  assert.match(flow.content[0].text, /HL flow regime \(BTC\): calm/);
+
+  const fill = await callTool(client, "cohorra_hl_fill_forecast", { coin: "BTC", side: "buy" });
+  assert.equal(fill.structuredContent.product, "cohorra_hl_fill_forecast");
+  assert.equal(fill.structuredContent.buy.length, 2);
+  assert.match(fill.content[0].text, /HL passive fill forecast \(BTC/);
+
+  const reg = await callTool(client, "cohorra_regime_state", { coin: "BTC" });
+  assert.equal(reg.structuredContent.product, "cohorra_regime_state");
+  assert.equal(reg.structuredContent.regime, "trending_orderly");
+  assert.match(reg.content[0].text, /4h regime state \(BTC\): trending_orderly/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -308,7 +328,7 @@ test("CohorraClient caches responses within TTL, deduplicates concurrent calls, 
   assert.equal(calls, 4);
 });
 
-test("stdio subprocess handles initialize instructions, tools/list, and all 11 tools/call requests", async () => {
+test("stdio subprocess handles initialize instructions, tools/list, and all 15 tools/call requests", async () => {
   const child = spawn(process.execPath, [BIN_PATH, "--fixtures", FIXTURES_DIR], {
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -328,6 +348,10 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 11 t
     { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "cohorra_hl_wallet_groups", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "cohorra_dex_funding", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "cohorra_cex_context", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "cohorra_options_regime", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "cohorra_hl_flow_regime", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "cohorra_hl_fill_forecast", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "cohorra_regime_state", arguments: { coin: "BTC" } } },
   ];
 
   const stdoutPromise = new Promise((resolve, reject) => {
@@ -357,11 +381,11 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 11 t
     .split("\n")
     .map((l) => JSON.parse(l));
 
-  assert.equal(responses.length, 13);
+  assert.equal(responses.length, 17);
   assert.equal(responses[0].result.serverInfo.name, "cohorra-mcp");
   assert.equal(responses[0].result.instructions, SERVER_INSTRUCTIONS);
   assert.equal(responses[1].result.tools.length, TOOL_SPECS.length);
-  assert.equal(TOOL_SPECS.length, 11);
+  assert.equal(TOOL_SPECS.length, 15);
   for (let i = 2; i < responses.length; i++) {
     assert.equal(responses[i].error, undefined);
     assert.equal(responses[i].result.isError, undefined);
@@ -369,7 +393,7 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 11 t
   }
 });
 
-test("all 11 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 4 built-in MCP prompts", async () => {
+test("all 15 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 4 built-in MCP prompts", async () => {
   for (const spec of TOOL_SPECS) {
     assert.equal(spec.annotations?.readOnlyHint, true, `${spec.name} readOnlyHint`);
     assert.equal(spec.annotations?.destructiveHint, false, `${spec.name} destructiveHint`);

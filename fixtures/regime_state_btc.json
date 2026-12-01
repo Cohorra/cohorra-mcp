@@ -1,0 +1,81 @@
+{
+  "product": "cohorra_regime_state",
+  "model_version": "regime_state_v2",
+  "coin": "BTC",
+  "as_of_ms": 1796082000000,
+  "anchor_bar_15m_ms": 1796081100000,
+  "state": "live",
+  "regime": "trending_orderly",
+  "stress_score_0_100": 42.5,
+  "prob_stress_4h": 0.425,
+  "expected_rv_4h_bps": 135.2,
+  "volatility_4h": {
+    "model_version": "regime_state_v2",
+    "regime": "trending_orderly",
+    "expected_rv_4h_bps": 135.2,
+    "baseline_median_rv_4h_bps": 122.0,
+    "q75_rv_4h_bps": 152.5,
+    "prob_stress_4h": 0.425,
+    "stress_score_0_100": 42.5,
+    "trailing_rv_1h_bps": 128.0,
+    "trailing_rv_4h_bps": 131.5,
+    "trailing_rv_24h_bps": 124.2,
+    "ret_4h_bps": 195.0,
+    "trend_efficiency_4h": 1.4829,
+    "wallet_surge_1h": 1.24,
+    "volume_surge_1h": 1.52
+  },
+  "execution_toxicity_5m": {
+    "regime": "normal",
+    "prob_vol_spike_5m": 0.31,
+    "expected_rv_5m_bps": 15.1
+  },
+  "options_overlay": {
+    "gamma_regime": "positive_dampening",
+    "gex_norm_near": 0.21,
+    "vrp_regime": "rich_vol",
+    "vrp_7d": 0.06,
+    "skew_regime": "balanced",
+    "term_structure": "contango",
+    "implied_80_band_24h_pct": 3.49,
+    "prob_move_ge_2pct_24h": 0.4622,
+    "etf_direction": "inflow",
+    "etf_latest_market_usd": 145000000.0
+  },
+  "market_summary": {
+    "coins_scored": 14,
+    "dominant_regime": "trending_orderly",
+    "mean_stress_score_0_100": 44.1,
+    "regime_counts": {
+      "calm_pin": 1,
+      "elevated_chop": 2,
+      "stressed_expansion": 2,
+      "trending_orderly": 9
+    },
+    "btc_regime": "trending_orderly",
+    "eth_regime": "trending_orderly",
+    "macro_event_window_24h": false,
+    "macro_event_window_72h": false
+  },
+  "macro_catalysts": {
+    "state": "live",
+    "hours_to_next_high_impact": 84.8,
+    "event_window_24h": false,
+    "event_window_72h": false,
+    "next_high_impact_kind": "jobs",
+    "next_high_impact_date": "2026-12-04",
+    "upcoming_high_impact": [
+      {
+        "kind": "jobs",
+        "date": "2026-12-04",
+        "time_et": "08:30",
+        "reference": "November 2026",
+        "sep": null,
+        "hours_away": 84.8
+      }
+    ]
+  },
+  "tier": "builder",
+  "delayed": false,
+  "delay_hours": 0
+}

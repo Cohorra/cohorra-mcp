@@ -326,4 +326,39 @@ export class CohorraClient {
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/cex/context${qs}`, this._apiHeaders(), 60_000);
   }
+
+  async fetchOptionsRegime(coin = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture("options_regime_btc.json");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/options/regime${qs}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchHlFlowRegime(coin = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture("hl_flow_regime_btc.json");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/hl/flow-regime${qs}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchHlFillForecast(coin = "", side = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture("hl_fill_forecast_btc.json");
+    }
+    const qs = new URLSearchParams();
+    if (coin) qs.set("coin", coin);
+    if (side) qs.set("side", side);
+    const suffix = qs.toString() ? `?${qs}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/hl/fill-forecast${suffix}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchRegimeState(coin = "") {
+    if (this.mode === "fixtures") {
+      return this._readFixture("regime_state_btc.json");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/regime/state${qs}`, this._apiHeaders(), 60_000);
+  }
 }

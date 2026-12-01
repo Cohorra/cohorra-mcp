@@ -275,6 +275,75 @@ export const TOOL_SPECS = [
       },
     },
   },
+  {
+    name: "cohorra_options_regime",
+    description:
+      "Multi-venue options regime, Black-76 dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, calibrated 24h 80% implied move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional coin filter from BTC, ETH, SOL, XRP, DOGE (omit for all 5).",
+        },
+      },
+    },
+  },
+  {
+    name: "cohorra_hl_flow_regime",
+    description:
+      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps: 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional coin filter from 14 covered liquid HL crypto perps (omit for all 14).",
+        },
+      },
+    },
+  },
+  {
+    name: "cohorra_hl_fill_forecast",
+    description:
+      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps. Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional coin filter from 14 covered liquid HL crypto perps (omit for all 14).",
+        },
+        side: {
+          type: "string",
+          enum: ["buy", "sell"],
+          description: "Optional side filter: buy or sell (omit for both sides).",
+        },
+      },
+    },
+  },
+  {
+    name: "cohorra_regime_state",
+    description:
+      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional coin filter from 14 covered liquid HL crypto perps (omit for all 14 + market_summary).",
+        },
+      },
+    },
+  },
 ];
 
 export const PROMPT_SPECS = [
@@ -584,6 +653,46 @@ function summarize(toolName, data) {
       const crowd = fmtPct(data.crowd_positioning?.blended_accounts_long_pct);
       return `Cross-venue consensus (${data.coin ?? "all"}): total OI ${oi} (HL share ${hlShare}), OI-weighted funding ${fund}, 24h liq ${liq24h}, crowd long ${crowd}`;
     }
+    case "cohorra_options_regime": {
+      if (data.coins && typeof data.coins === "object" && !data.coin) {
+        return `Options regime (all, ${Object.keys(data.coins).length} coin(s)): GEX, IV term, 25d skew, VRP & US spot ETF flows`;
+      }
+      const gex = data.gamma?.regime ?? "—";
+      const vrp = data.volatility?.vrp_regime ?? "—";
+      const band80 = isFiniteNum(data.implied_move_24h?.expected_80_band_pct) ? `+/-${data.implied_move_24h.expected_80_band_pct}%` : "—";
+      const etf = data.etf_flows?.available ? `${data.etf_flows.direction ?? "—"} (${fmtUsd(data.etf_flows.latest_market_usd)})` : "—";
+      return `Options regime (${data.coin ?? "all"}): GEX ${gex}, VRP ${vrp}, 24h 80% move ${band80}, ETF ${etf}`;
+    }
+    case "cohorra_hl_flow_regime": {
+      if (data.coins && typeof data.coins === "object" && !data.coin) {
+        return `Hyperliquid 5m flow toxicity regime (all, ${Object.keys(data.coins).length} coin(s))`;
+      }
+      const reg = data.toxicity?.regime ?? "—";
+      const sc = isFiniteNum(data.toxicity?.toxicity_score_0_100) ? `${data.toxicity.toxicity_score_0_100}/100` : "—";
+      const rv5 = isFiniteNum(data.toxicity?.expected_rv_5m_bps) ? `${data.toxicity.expected_rv_5m_bps} bps` : "—";
+      const ws = isFiniteNum(data.participation?.wallet_surge_5m) ? `${data.participation.wallet_surge_5m}x` : "—";
+      return `HL flow regime (${data.coin ?? "all"}): ${reg} (score ${sc}, exp 5m RV ${rv5}, wallet surge ${ws})`;
+    }
+    case "cohorra_hl_fill_forecast": {
+      if (data.coins && typeof data.coins === "object" && !data.coin) {
+        return `Hyperliquid passive fill forecast (all, ${Object.keys(data.coins).length} coin(s))`;
+      }
+      const b = Array.isArray(data.buy) ? data.buy.length : 0;
+      const s = Array.isArray(data.sell) ? data.sell.length : 0;
+      return `HL passive fill forecast (${data.coin ?? "all"}, mid ${data.mid ?? "—"}, tox ${data.toxicity_regime ?? "—"}): ${b} buy rung(s), ${s} sell rung(s)`;
+    }
+    case "cohorra_regime_state": {
+      const macro = data.macro_catalysts?.next_high_impact_kind
+        ? `${data.macro_catalysts.next_high_impact_kind.toUpperCase()} in ${data.macro_catalysts.hours_to_next_high_impact ?? "—"}h`
+        : "—";
+      if (data.coins && typeof data.coins === "object" && !data.coin) {
+        return `Cross-market 4h regime (all, ${Object.keys(data.coins).length} coin(s)): dominant ${data.market_summary?.dominant_regime ?? "—"}, mean stress ${data.market_summary?.mean_stress_score_0_100 ?? "—"}/100, next macro ${macro}`;
+      }
+      const reg = data.regime ?? "—";
+      const sc = isFiniteNum(data.stress_score_0_100) ? `${data.stress_score_0_100}/100` : "—";
+      const rv4 = isFiniteNum(data.expected_rv_4h_bps) ? `${data.expected_rv_4h_bps} bps` : "—";
+      return `4h regime state (${data.coin ?? "all"}): ${reg} (stress ${sc}, exp 4h RV ${rv4}, next macro ${macro})`;
+    }
     default:
       return JSON.stringify(data);
   }
@@ -720,6 +829,34 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_cex_context": {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
       raw = await client.fetchCexContext(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_options_regime": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "";
+      raw = await client.fetchOptionsRegime(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_hl_flow_regime": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "";
+      raw = await client.fetchHlFlowRegime(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_hl_fill_forecast": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "";
+      const side = args.side ? String(args.side).trim().toLowerCase() : "";
+      if (side && side !== "buy" && side !== "sell") {
+        throw new Error("side must be buy or sell");
+      }
+      raw = await client.fetchHlFillForecast(coin, side);
+      data = raw;
+      break;
+    }
+    case "cohorra_regime_state": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "";
+      raw = await client.fetchRegimeState(coin);
       data = raw;
       break;
     }

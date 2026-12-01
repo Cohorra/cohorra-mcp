@@ -1,0 +1,48 @@
+{
+  "product": "cohorra_hl_flow_regime",
+  "model_version": "flow_tox_v1",
+  "coin": "BTC",
+  "as_of_ms": 1796082000000,
+  "anchor_bar_ms": 1796081700000,
+  "state": "live",
+  "min_wallet_count": 5,
+  "toxicity": {
+    "model_version": "flow_tox_v1",
+    "expected_rv_5m_bps": 14.25,
+    "baseline_median_rv_5m_bps": 12.8,
+    "q75_rv_5m_bps": 19.5,
+    "prob_vol_spike_5m": 0.2415,
+    "toxicity_score_0_100": 24.2,
+    "regime": "calm",
+    "trailing_rv_5m_bps": 11.4,
+    "trailing_rv_15m_bps": 13.1,
+    "trailing_rv_60m_bps": 14.8
+  },
+  "participation": {
+    "unique_wallets_5m": 182,
+    "unique_wallets_15m": 412,
+    "unique_wallets_1h": 1020,
+    "baseline_median_wallets_5m": 165.0,
+    "wallet_surge_5m": 1.103,
+    "wallet_surge_15m": 1.055,
+    "wallet_breadth_15m": 0.142,
+    "wallet_breadth_1h": 0.088,
+    "taker_concentration_hhi_1h": 0.0215
+  },
+  "flow": {
+    "volume_5m_usd": 12450000.0,
+    "volume_1h_usd": 142000000.0,
+    "volume_surge_5m": 1.05,
+    "volume_surge_1h": 0.98,
+    "taker_imbalance_5m": 0.18,
+    "taker_imbalance_15m": 0.11,
+    "taker_imbalance_1h": 0.06,
+    "whale_share_5m": 0.42,
+    "whale_share_1h": 0.39,
+    "whale_imbalance_1h": 0.12,
+    "retail_imbalance_1h": -0.05
+  },
+  "tier": "builder",
+  "delayed": false,
+  "delay_hours": 0
+}

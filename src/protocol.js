@@ -13,19 +13,20 @@ export const SERVER_INFO = {
 export const PROTOCOL_VERSION = "2024-11-05";
 
 export const SERVER_INSTRUCTIONS =
-  "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, derived CEX consensus (Hyperliquid, Binance, Bybit, OKX), and calibrated market-microstructure models (>=5 wallet privacy floor, zero wallet addresses). " +
+  "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, multi-venue options dealer gamma/IV regime + US spot ETF flows, official US macro catalyst windows, derived CEX consensus (Hyperliquid, Binance, Bybit, OKX), and calibrated market-microstructure & 4h regime models (>=5 wallet privacy floor, zero wallet addresses). " +
   "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify model health before trusting outputs. " +
-  "(2) All 11 tools are read-only and idempotent — call independent tools in parallel: " +
+  "(2) All 15 tools are read-only and idempotent — call independent tools in parallel: " +
+  "regime & catalysts -> cohorra_regime_state + cohorra_options_regime + cohorra_range; " +
   "liquidation/squeeze risk -> cohorra_hl_levels + cohorra_hl_cascade; " +
-  "execution sizing -> cohorra_hl_order_cost + cohorra_hl_book_walls; " +
-  "funding carry & arb -> cohorra_dex_funding(view='spreads') + cohorra_funding_forecast(venue='all') + cohorra_cex_context; " +
-  "price targets -> cohorra_range(target_price=...). " +
+  "execution sizing & passive vs taker -> cohorra_hl_order_cost + cohorra_hl_fill_forecast + cohorra_hl_book_walls + cohorra_hl_flow_regime; " +
+  "funding carry & arb -> cohorra_dex_funding(view='spreads') + cohorra_funding_forecast(venue='all') + cohorra_cex_context. " +
   "(3) Pass hours=1 (default) on levels/positioning for latest snapshots to save ~80% context tokens; request hours>1 only for multi-hour trends. " +
   "(4) EXACT COVERAGE (avoid 404s): levels/positioning=357 HL perps; dex_funding=960+ coins across 6 DEXs (Hyperliquid,Lighter,Paradex,dYdX,Extended,Aster); " +
+  "options_regime=5 coins (BTC,ETH,SOL,XRP,DOGE across OKX/Bybit/Binance); hl_flow_regime, hl_fill_forecast & regime_state=14 liquid HL crypto perps; " +
   "cex_context=14 liquid crypto coins (HL+Binance+Bybit+OKX); cascade=14; funding_forecast=13 (HL+Binance+OKX); book_walls & order_cost=10 liquid crypto perps (no HIP-3); " +
   "range=33 markets (9 crypto + 24 HIP-3); wallet_groups=~290+ (experimental, descriptive only). " +
   "(5) TIERS & DELAY: Free/keyless returns live scorecard plus 24h-delayed data & BTC/ETH previews; " +
-  "Builder ($79/mo, 120 req/min) unlocks live HL tools + live 6-DEX funding/OI; " +
+  "Builder ($79/mo, 120 req/min) unlocks live HL tools + live 6-DEX funding/OI + options regime + HL flow toxicity + passive fill forecast + cross-market 4h regime; " +
   "Scale ($199/mo, 600 req/min) adds live multi-venue funding forecasts/spreads + live CEX consensus + 96h window + Series v1. Always cite as_of and delay_hours. " +
   "Identical recent calls are cached locally in-process (30-120s).";
 

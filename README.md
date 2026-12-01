@@ -22,7 +22,7 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 - **Endpoint:** `POST https://edge.cohorra.com/v1/data/mcp`
 - **Auth (optional for keyless 24h-delayed Free + live scorecard):** `Authorization: Bearer ck_live_...` for live Builder and Scale endpoints.
 
-## Tools (11)
+## Tools (15)
 
 | Tool | Coverage | Free / Keyless | Builder (`$79`) | Scale (`$199`) | Description |
 |---|---|---|---|---|---|
@@ -30,6 +30,10 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 | `cohorra_hl_levels` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`, 24h) | Live (`<60s`, 96h) | Whole-chain HL liquidation levels (`>=5` wallet floor) |
 | `cohorra_hl_positioning` | 357 main & HIP-3 perps | 24h delayed | Live (`<60s`, 24h) | Live (`<60s`, 96h) | Aggregated HL market-wide positioning & crowding |
 | `cohorra_dex_funding` | 960+ coins across 6 perp DEXs | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) + arb spreads | Live (`<60s`) + arb spreads | Normalized 8h funding & single-sided OI across Hyperliquid, Lighter, Paradex, dYdX, Extended & Aster |
+| `cohorra_options_regime` | 5 coins (`BTC`/`ETH`/`SOL`/`XRP`/`DOGE` across OKX/Bybit/Binance) | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Black-76 dealer GEX, gamma flip & walls, 7d–90d IV term, 25d skew, VRP, 24h 80% move band & US spot ETF flows |
+| `cohorra_hl_flow_regime` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 5m execution-toxicity regime (`0–100`), anonymized unique-wallet surge (`>=5` floor), breadth, HHI & whale/retail flow |
+| `cohorra_hl_fill_forecast` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated passive limit fill odds (`1m`/`5m`/`15m` across `1–20 bps`) & post-fill 5m run-over risk (`>=5/10/20 bps`) |
+| `cohorra_regime_state` | 14 liquid HL crypto perps + US macro calendar | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 4h volatility & stress regime (`calm_pin`, `trending_orderly`, `elevated_chop`, `stressed_expansion`), options overlay & CPI/Jobs/FOMC proximity |
 | `cohorra_hl_cascade` | 14 liquid HL crypto perps | 24h delayed (`BTC`/`ETH`) | Live (`<60s`) | Live (`<60s`) | Calibrated 30m forced-liquidation estimates (`+/-1%`, `+/-2%`) + forward scorecard |
 | `cohorra_funding_forecast` | 13 perps (HL + Binance + OKX) | 24h delayed (`BTC`/`ETH`) | Live HL (`3h`, `8h`) | Live HL + Binance + OKX + 8h/24h arb spreads | Probabilistic funding forecast & sign-flip odds |
 | `cohorra_cex_context` | 14 liquid crypto coins (HL + Binance + Bybit + OKX) | 24h delayed (`BTC`/`ETH`) | — (`Scale`) | Live (`<60s`) | Derived OI-weighted funding, HL-vs-CEX spread, OI share %, spot-perp basis & aggregate liq pressure |
