@@ -24,7 +24,7 @@
     "hl_funding_forecast": {
       "status": "ok",
       "horizons": [3, 8],
-      "coins_covered": 14
+      "coins_covered": 13
     },
     "hl_order_cost": {
       "status": "ok",

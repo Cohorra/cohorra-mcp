@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
   "name": "io.github.Cohorra/cohorra-mcp",
-  "description": "Hyperliquid chain-state liquidations (357 perps), 30m cascades, book walls & funding odds MCP.",
-  "version": "0.3.0",
+  "description": "15 live crypto quant MCP tools: HL liquidations (357 perps), cascades, book walls, fill odds, options GEX/ETFs, 4h regime & funding.",
+  "version": "0.3.1",
   "websiteUrl": "https://cohorra.com/data/docs",
   "repository": {
     "url": "https://github.com/Cohorra/cohorra-mcp",
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "@cohorra/mcp",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "transport": {
         "type": "stdio"
       },

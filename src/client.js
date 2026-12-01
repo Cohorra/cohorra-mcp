@@ -180,6 +180,7 @@ export class CohorraClient {
       const retryHeader = res.headers?.get?.("retry-after");
       const retryAfterS = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : null;
       const detail = body?.words ?? body?.error ?? body?.detail ?? `HTTP ${res.status}`;
+      const bodyError = typeof body?.error === "string" ? body.error : null;
       const code =
         res.status === 401
           ? "unauthorized"
@@ -189,8 +190,16 @@ export class CohorraClient {
               ? "not_found"
               : res.status === 429
                 ? "rate_limited"
-                : "upstream_error";
-      throw new CohorraApiError(String(detail), { status: res.status, code, retryAfterS });
+                : res.status === 503 && bodyError
+                  ? bodyError
+                  : "upstream_error";
+      const err = new CohorraApiError(String(detail), { status: res.status, code, retryAfterS });
+      if (body && typeof body === "object" && !Array.isArray(body)) {
+        if (typeof body.state === "string") err.state = body.state;
+        if (typeof body.required === "string") err.required = body.required;
+        if (typeof body.upgrade_url === "string") err.upgradeUrl = body.upgrade_url;
+      }
+      throw err;
     }
     if (body && typeof body === "object" && !Array.isArray(body)) {
       const tier = res.headers?.get?.("x-cohorra-tier");

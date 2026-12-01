@@ -1,7 +1,9 @@
 {
   "product": "cohorra_options_regime",
   "coin": "BTC",
+  "state": "live",
   "as_of_ms": 1796082000000,
+  "read_at_ms": 1796082005000,
   "venues_included": ["binance", "bybit", "okx"],
   "venues_off": [],
   "spot": 66500.0,
@@ -24,10 +26,14 @@
     "gamma_flip_dist_bps": -255.6,
     "call_wall_px": 70000.0,
     "call_wall_dist_bps": 526.3,
+    "call_wall_gex_1pct_usd": 12400000.0,
     "put_wall_px": 62000.0,
     "put_wall_dist_bps": -676.7,
+    "put_wall_gex_1pct_usd": 9800000.0,
     "corridor_width_pct": 12.03,
-    "near_max_pain_px": 66000.0
+    "near_max_pain_px": 66000.0,
+    "near_max_pain_dist_bps": -75.2,
+    "near_expiry_ms": 1796371200000
   },
   "volatility": {
     "front_iv": 0.54,

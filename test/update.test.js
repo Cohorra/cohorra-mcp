@@ -303,7 +303,7 @@ test("version metadata matches across package.json, server.json, SERVER_INFO, an
   const pkg = JSON.parse(readFileSync(path.join(PKG_ROOT, "package.json"), "utf8"));
   const srv = JSON.parse(readFileSync(path.join(PKG_ROOT, "server.json"), "utf8"));
 
-  assert.equal(PACKAGE_VERSION, "0.3.0");
+  assert.equal(PACKAGE_VERSION, "0.3.1");
   assert.equal(SERVER_INFO.version, PACKAGE_VERSION);
   assert.equal(pkg.version, PACKAGE_VERSION);
   assert.equal(srv.version, PACKAGE_VERSION);
@@ -316,6 +316,6 @@ test("version metadata matches across package.json, server.json, SERVER_INFO, an
 
   const help = await runCli(["--help"]);
   assert.equal(help.code, 0);
-  assert.match(help.stdout, /cohorra-mcp v0\.3\.0/);
+  assert.match(help.stdout, /cohorra-mcp v0\.3\.1/);
   assert.equal(help.stderr, "");
 });

@@ -1,6 +1,5 @@
 {
   "product": "cohorra_hl_flow_regime",
-  "model_version": "flow_tox_v1",
   "coin": "BTC",
   "as_of_ms": 1796082000000,
   "anchor_bar_ms": 1796081700000,
@@ -30,17 +29,21 @@
     "taker_concentration_hhi_1h": 0.0215
   },
   "flow": {
-    "volume_5m_usd": 12450000.0,
-    "volume_1h_usd": 142000000.0,
+    "taker_volume_5m_usd": 12450000.0,
+    "taker_volume_15m_usd": 38900000.0,
+    "taker_volume_1h_usd": 142000000.0,
+    "baseline_median_volume_5m_usd": 11850000.0,
     "volume_surge_5m": 1.05,
     "volume_surge_1h": 0.98,
     "taker_imbalance_5m": 0.18,
     "taker_imbalance_15m": 0.11,
     "taker_imbalance_1h": 0.06,
-    "whale_share_5m": 0.42,
-    "whale_share_1h": 0.39,
+    "whale_sweep_share_5m": 0.42,
+    "whale_sweep_share_1h": 0.39,
     "whale_imbalance_1h": 0.12,
-    "retail_imbalance_1h": -0.05
+    "retail_imbalance_1h": -0.05,
+    "whale_threshold_usd": 25000.0,
+    "retail_threshold_usd": 2000.0
   },
   "tier": "builder",
   "delayed": false,
