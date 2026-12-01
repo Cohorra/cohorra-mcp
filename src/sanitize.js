@@ -9,7 +9,7 @@ export class InvalidArgumentsError extends Error {
   }
 }
 
-export const ALLOWED_TIMEFRAMES = ["5m", "15m", "1h", "4h"];
+export const ALLOWED_TIMEFRAMES = ["5m", "15m", "1h", "4h", "all"];
 
 const COIN_RE = /^(?:[A-Za-z0-9]{1,12}:)?[A-Za-z0-9]{1,20}$/;
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
@@ -256,13 +256,15 @@ export function normalizeCascade(raw, { coin }) {
           validatedSet !== null && movePct !== null
             ? validatedSet.has(movePct) || validatedSet.has(Math.abs(movePct))
             : null;
+        const mapUsd = isFiniteNum(m.map_usd ?? m.map_only_usd) ? Math.round(m.map_usd ?? m.map_only_usd) : null;
         return {
           move_pct: movePct,
           side: m.side === "longs" || m.side === "shorts" ? m.side : null,
           middle_usd: isFiniteNum(m.middle_usd) ? Math.round(m.middle_usd) : null,
           p10_usd: isFiniteNum(m.p10_usd) ? Math.round(m.p10_usd) : null,
           p90_usd: isFiniteNum(m.p90_usd) ? Math.round(m.p90_usd) : null,
-          map_only_usd: isFiniteNum(m.map_usd ?? m.map_only_usd) ? Math.round(m.map_usd ?? m.map_only_usd) : null,
+          map_usd: mapUsd,
+          map_only_usd: mapUsd,
           reason: typeof m.reason === "string" ? m.reason : null,
           ...(isValidated !== null ? { validated: isValidated } : {}),
         };
@@ -330,23 +332,9 @@ export function priceChanceFromQuantiles(targetPrice, qs, probs = [0.1, 0.25, 0.
   return null;
 }
 
-export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
-  const clean = raw && typeof raw === "object" ? raw : {};
-  const byTf = clean.by_timeframe && typeof clean.by_timeframe === "object" ? clean.by_timeframe : {};
-  const tfDoc = byTf[timeframe] ?? null;
+const CANONICAL_RANGE_TIMEFRAMES = ["5m", "15m", "1h", "4h"];
 
-  if (!tfDoc) {
-    return {
-      product: "cohorra_range",
-      coin,
-      timeframe,
-      available: false,
-      available_timeframes: Object.keys(byTf),
-      as_of: typeof clean.as_of === "string" ? clean.as_of : null,
-      reason: `No Range forecast available for ${coin} on ${timeframe}.`,
-    };
-  }
-
+function normalizeRangeTimeframeDoc(tfDoc, { clean, targetPrice = null, fallbackTopLevelWithheld = false }) {
   const horizons = Array.isArray(tfDoc.horizons_min) ? tfDoc.horizons_min : [];
   const bands = tfDoc.bands && typeof tfDoc.bands === "object" ? tfDoc.bands : {};
   const partsByH = new Map();
@@ -388,15 +376,84 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
 
   const withheldHorizons = Array.isArray(tfDoc.withheld_horizons_min)
     ? tfDoc.withheld_horizons_min.filter((x) => isFiniteNum(x))
-    : Array.isArray(clean.withheld_horizons_min)
+    : fallbackTopLevelWithheld && Array.isArray(clean.withheld_horizons_min)
       ? clean.withheld_horizons_min.filter((x) => isFiniteNum(x))
       : null;
   const withdrawn = Array.isArray(tfDoc.withdrawn)
     ? tfDoc.withdrawn
-    : Array.isArray(clean.withdrawn)
+    : fallbackTopLevelWithheld && Array.isArray(clean.withdrawn)
       ? clean.withdrawn
       : null;
 
+  return {
+    t0: tfDoc.t0 ?? null,
+    as_of: typeof tfDoc.issued_at === "string" ? tfDoc.issued_at : typeof clean.as_of === "string" ? clean.as_of : null,
+    price: isFiniteNum(tfDoc.price) ? tfDoc.price : null,
+    fan,
+    ...(withheldHorizons !== null ? { withheld_horizons_min: withheldHorizons } : {}),
+    ...(withdrawn !== null ? { withdrawn } : {}),
+  };
+}
+
+export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
+  const clean = raw && typeof raw === "object" ? raw : {};
+  const byTf = clean.by_timeframe && typeof clean.by_timeframe === "object" ? clean.by_timeframe : {};
+
+  if (timeframe === "all") {
+    const tfKeys = [
+      ...CANONICAL_RANGE_TIMEFRAMES.filter((k) => byTf[k] && typeof byTf[k] === "object" && !Array.isArray(byTf[k])),
+      ...Object.keys(byTf)
+        .filter((k) => !CANONICAL_RANGE_TIMEFRAMES.includes(k) && byTf[k] && typeof byTf[k] === "object" && !Array.isArray(byTf[k]))
+        .sort(),
+    ];
+    if (tfKeys.length === 0) {
+      return {
+        product: "cohorra_range",
+        coin: clean.coin ?? coin,
+        timeframe: "all",
+        available: false,
+        available_timeframes: [],
+        as_of: typeof clean.as_of === "string" ? clean.as_of : null,
+        reason: `No Range forecast available for ${coin} on any timeframe.`,
+      };
+    }
+    const normalizedByTf = {};
+    let refPrice = null;
+    for (const k of tfKeys) {
+      const entry = normalizeRangeTimeframeDoc(byTf[k], { clean, targetPrice, fallbackTopLevelWithheld: false });
+      normalizedByTf[k] = entry;
+      if (refPrice === null && isFiniteNum(entry.price)) {
+        refPrice = entry.price;
+      }
+    }
+    return {
+      product: "cohorra_range",
+      coin: clean.coin ?? coin,
+      timeframe: "all",
+      available: true,
+      available_timeframes: tfKeys,
+      as_of: typeof clean.as_of === "string" ? clean.as_of : normalizedByTf[tfKeys[0]]?.as_of ?? null,
+      ...(typeof clean.anchor_note === "string" ? { anchor_note: clean.anchor_note } : {}),
+      price: refPrice,
+      by_timeframe: normalizedByTf,
+    };
+  }
+
+  const tfDoc = byTf[timeframe] ?? null;
+
+  if (!tfDoc) {
+    return {
+      product: "cohorra_range",
+      coin,
+      timeframe,
+      available: false,
+      available_timeframes: Object.keys(byTf),
+      as_of: typeof clean.as_of === "string" ? clean.as_of : null,
+      reason: `No Range forecast available for ${coin} on ${timeframe}.`,
+    };
+  }
+
+  const normalized = normalizeRangeTimeframeDoc(tfDoc, { clean, targetPrice, fallbackTopLevelWithheld: true });
   return {
     product: "cohorra_range",
     coin: clean.coin ?? coin,
@@ -404,11 +461,11 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
     available: true,
     as_of: typeof clean.as_of === "string" ? clean.as_of : tfDoc.issued_at ?? null,
     ...(typeof clean.anchor_note === "string" ? { anchor_note: clean.anchor_note } : {}),
-    t0: tfDoc.t0 ?? null,
-    price: isFiniteNum(tfDoc.price) ? tfDoc.price : null,
-    fan,
-    ...(withheldHorizons !== null ? { withheld_horizons_min: withheldHorizons } : {}),
-    ...(withdrawn !== null ? { withdrawn } : {}),
+    t0: normalized.t0,
+    price: normalized.price,
+    fan: normalized.fan,
+    ...(normalized.withheld_horizons_min !== undefined ? { withheld_horizons_min: normalized.withheld_horizons_min } : {}),
+    ...(normalized.withdrawn !== undefined ? { withdrawn: normalized.withdrawn } : {}),
   };
 }
 
@@ -524,6 +581,7 @@ const BOOK_WALL_TOP_KEYS = [
   "tier",
   "delayed",
   "delay_hours",
+  "data_age_s",
   "preview_scope",
 ];
 

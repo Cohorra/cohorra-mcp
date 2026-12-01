@@ -1679,3 +1679,318 @@ test("K8 & K9: fixtures mark state:'fixture' + sample_fixture:true (never state:
   assert.match(readme, /Live \(10m\)/);
   assert.match(readme, /Live \(30m\)/);
 });
+
+test("B1: data_age_s passes through all normalized tools + book walls allowlist, and errors forward covered_coins & preview_coins", async () => {
+  // 1. normalizeBookWalls preserves data_age_s (including 0) while still stripping unknown keys.
+  const cleanWalls = normalizeBookWalls({
+    product: "cohorra_book_walls",
+    coin: "BTC",
+    state: "ok",
+    data_age_s: 86412,
+    tier: "free",
+    delayed: true,
+    delay_hours: 24,
+    secret_internal_key: "drop-me",
+    walls: [],
+  });
+  assert.equal(cleanWalls.data_age_s, 86412);
+  assert.equal("secret_internal_key" in cleanWalls, false);
+
+  const zeroAgeWalls = normalizeBookWalls({ product: "cohorra_book_walls", coin: "BTC", data_age_s: 0, walls: [] });
+  assert.equal(zeroAgeWalls.data_age_s, 0);
+
+  // 2. All 6 normalized tools forward data_age_s from raw API payloads.
+  const payloadsByPath = {
+    "/v1/data/hl/levels": {
+      coin: "BTC",
+      state: "ok",
+      as_of: "2026-12-01T12:00:00Z",
+      data_age_s: 90123,
+      tier: "free",
+      delayed: true,
+      delay_hours: 24,
+      bands: [],
+      hours: [],
+    },
+    "/v1/data/hl/positioning": {
+      coin: "BTC",
+      state: "ok",
+      as_of: "2026-12-01T12:00:00Z",
+      data_age_s: 90456,
+      tier: "free",
+      delayed: true,
+      delay_hours: 24,
+      hours: [],
+    },
+    "/v1/data/hl/cascade": {
+      coin: "BTC",
+      horizon_min: 30,
+      from_price: 90000,
+      data_age_s: 86500,
+      moves: [{ move_pct: -1, side: "longs", middle_usd: 1000000, p10_usd: 800000, p90_usd: 1200000, map_usd: 750000 }],
+    },
+    "/v1/data/hl/funding-forecast": {
+      coin: "BTC",
+      issued_at: "2026-12-01T12:00:00Z",
+      data_age_s: 86600,
+      venues: [{ venue: "hyperliquid", interval_h: 1, last_rate: 1.0, horizons: [] }],
+    },
+    "/v1/data/range": {
+      coin: "BTC",
+      as_of: "2026-12-01T12:00:00Z",
+      data_age_s: 86700,
+      by_timeframe: {
+        "1h": {
+          t0: "2026-12-01T12:00:00Z",
+          price: 90000,
+          horizons_min: [60],
+          bands: { q10: [89000], q25: [89500], q50: [90000], q75: [90500], q90: [91000] },
+          parts: [],
+        },
+      },
+    },
+    "/v1/data/hl/book-walls": {
+      product: "cohorra_book_walls",
+      coin: "BTC",
+      state: "ok",
+      data_age_s: 86800,
+      walls: [],
+    },
+  };
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async (url) => {
+      const p = new URL(url).pathname;
+      return new Response(JSON.stringify(payloadsByPath[p]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  const checks = [
+    ["cohorra_hl_levels", { coin: "BTC" }, 90123],
+    ["cohorra_hl_positioning", { coin: "BTC" }, 90456],
+    ["cohorra_hl_cascade", { coin: "BTC" }, 86500],
+    ["cohorra_funding_forecast", { coin: "BTC" }, 86600],
+    ["cohorra_range", { coin: "BTC", timeframe: "1h" }, 86700],
+    ["cohorra_hl_book_walls", { coin: "BTC" }, 86800],
+  ];
+  for (const [toolName, args, expectedAge] of checks) {
+    const res = await callTool(client, toolName, args);
+    assert.equal(res.structuredContent.data_age_s, expectedAge, `${toolName} must preserve data_age_s`);
+  }
+
+  // 3. API errors capture and forward covered_coins and preview_coins in tools/call error payload.
+  const errClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async (url) => {
+      if (url.includes("NOTACOIN")) {
+        return new Response(
+          JSON.stringify({
+            error: "unknown_coin",
+            words: "No positioning data for NOTACOIN.",
+            covered_coins: ["BTC", "ETH", "SOL"],
+          }),
+          { status: 404, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: "plan_required",
+          required: "builder",
+          upgrade_url: "https://suite.cohorra.com/data/billing",
+          preview_coins: ["BTC", "ETH"],
+          words: "Free preview covers BTC and ETH only.",
+        }),
+        { status: 403, headers: { "content-type": "application/json" } },
+      );
+    },
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  const notFoundRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 101, method: "tools/call", params: { name: "cohorra_hl_positioning", arguments: { coin: "NOTACOIN" } } },
+    errClient,
+  );
+  assert.equal(notFoundRpc.result.isError, true);
+  const notFoundBody = JSON.parse(notFoundRpc.result.content[0].text);
+  assert.equal(notFoundBody.error, "not_found");
+  assert.equal(notFoundBody.status, 404);
+  assert.deepEqual(notFoundBody.covered_coins, ["BTC", "ETH", "SOL"]);
+  assert.equal("preview_coins" in notFoundBody, false);
+
+  const forbiddenRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 102, method: "tools/call", params: { name: "cohorra_hl_cascade", arguments: { coin: "SOL" } } },
+    errClient,
+  );
+  assert.equal(forbiddenRpc.result.isError, true);
+  const forbiddenBody = JSON.parse(forbiddenRpc.result.content[0].text);
+  assert.equal(forbiddenBody.error, "forbidden");
+  assert.equal(forbiddenBody.status, 403);
+  assert.equal(forbiddenBody.required, "builder");
+  assert.deepEqual(forbiddenBody.preview_coins, ["BTC", "ETH"]);
+  assert.equal("covered_coins" in forbiddenBody, false);
+});
+
+test("B2: HTTP 400 preserves server JSON body.error code instead of overwriting with upstream_error", async () => {
+  const cases = [
+    { error: "invalid_hours", words: "hours exceeds 24 on free tier" },
+    { error: "invalid_coin", words: "bad coin symbol" },
+    { error: "as_of_outside_window", words: "as_of outside retained window" },
+  ];
+
+  for (const c of cases) {
+    const client = new CohorraClient({
+      mode: "api",
+      apiUrl: "https://edge.cohorra.com",
+      fetchImpl: async () =>
+        new Response(JSON.stringify(c), { status: 400, headers: { "content-type": "application/json" } }),
+      cacheEnabled: false,
+      checkUpdates: false,
+    });
+    const rpc = await handleJsonRpc(
+      { jsonrpc: "2.0", id: 200, method: "tools/call", params: { name: "cohorra_hl_levels", arguments: { coin: "BTC", hours: 50 } } },
+      client,
+    );
+    assert.equal(rpc.result.isError, true);
+    const body = JSON.parse(rpc.result.content[0].text);
+    assert.equal(body.status, 400);
+    assert.equal(body.error, c.error);
+    assert.equal(body.message, c.words);
+  }
+
+  // HTTP 400 without an error string still falls back to upstream_error.
+  const bare400Client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () => new Response("Bad Request", { status: 400 }),
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  const bareRpc = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 201, method: "tools/call", params: { name: "cohorra_hl_levels", arguments: { coin: "BTC" } } },
+    bare400Client,
+  );
+  const bareBody = JSON.parse(bareRpc.result.content[0].text);
+  assert.equal(bareBody.status, 400);
+  assert.equal(bareBody.error, "upstream_error");
+});
+
+test("B3: cohorra_range supports timeframe='all' with clean multi-timeframe summary, and cascade emits map_usd alongside map_only_usd", async () => {
+  const rangeSpec = TOOL_SPECS.find((t) => t.name === "cohorra_range");
+  assert.deepEqual(rangeSpec.inputSchema.properties.timeframe.enum, ["5m", "15m", "1h", "4h", "all"]);
+  assert.equal(rangeSpec.inputSchema.properties.timeframe.default, "1h");
+
+  const multiTfPayload = {
+    product: "cohorra_range",
+    coin: "BTC",
+    timeframe: "all",
+    as_of: "2026-12-01T15:00:00Z",
+    anchor_note: "Quantile fans are anchored to bar open.",
+    data_age_s: 86400,
+    by_timeframe: {
+      "4h": {
+        t0: "2026-12-01T12:00:00Z",
+        price: 90000,
+        horizons_min: [240],
+        bands: { q10: [88000], q25: [89000], q50: [90000], q75: [91000], q90: [92000] },
+        parts: [],
+      },
+      "5m": {
+        t0: "2026-12-01T14:55:00Z",
+        price: 90050,
+        horizons_min: [5],
+        bands: { q10: [89900], q25: [89975], q50: [90050], q75: [90125], q90: [90200] },
+        parts: [],
+      },
+      "15m": {
+        t0: "2026-12-01T14:45:00Z",
+        price: 90020,
+        horizons_min: [15],
+        bands: { q10: [89800], q25: [89900], q50: [90020], q75: [90140], q90: [90240] },
+        parts: [],
+      },
+      "1h": {
+        t0: "2026-12-01T14:00:00Z",
+        price: 90010,
+        horizons_min: [60],
+        bands: { q10: [89400], q25: [89700], q50: [90010], q75: [90300], q90: [90600] },
+        parts: [],
+        withheld_horizons_min: [1440],
+      },
+    },
+  };
+
+  let requestedUrl = "";
+  const rangeClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async (url) => {
+      requestedUrl = url;
+      return new Response(JSON.stringify(multiTfPayload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+
+  const allRes = await callTool(rangeClient, "cohorra_range", { coin: "BTC", timeframe: "all", target_price: 90050 });
+  assert.equal(requestedUrl, "https://edge.cohorra.com/v1/data/range?coin=BTC&timeframe=all");
+  assert.equal(allRes.structuredContent.available, true);
+  assert.equal(allRes.structuredContent.timeframe, "all");
+  assert.deepEqual(allRes.structuredContent.available_timeframes, ["5m", "15m", "1h", "4h"]);
+  assert.deepEqual(Object.keys(allRes.structuredContent.by_timeframe), ["5m", "15m", "1h", "4h"]);
+  assert.equal(allRes.structuredContent.by_timeframe["5m"].fan[0].target_odds.p_above, 0.5);
+  assert.deepEqual(allRes.structuredContent.by_timeframe["1h"].withheld_horizons_min, [1440]);
+  assert.equal(allRes.structuredContent.data_age_s, 86400);
+  assert.match(allRes.content[0].text, /Cohorra Range for BTC \(all timeframes: 5m, 15m, 1h, 4h/);
+  assert.match(allRes.content[0].text, /\[5m\]/);
+  assert.match(allRes.content[0].text, /\[15m\]/);
+  assert.match(allRes.content[0].text, /\[1h\]/);
+  assert.match(allRes.content[0].text, /\[4h\]/);
+
+  // Cascade emits both map_usd and map_only_usd, plus forward_scorecard alongside forward_record.
+  const cascadePayload = {
+    coin: "BTC",
+    horizon_min: 30,
+    from_price: 90000,
+    moves: [
+      { move_pct: -2, side: "longs", middle_usd: 20000000, p10_usd: 15000000, p90_usd: 25000000, map_usd: 14000000.4 },
+      { move_pct: 2, side: "shorts", middle_usd: 18000000, p10_usd: 12000000, p90_usd: 22000000, map_only_usd: 11500000.6 },
+    ],
+    record: { scored: 30, inside: 24, above: 3, below: 3 },
+    forward_scorecard: { status: "ok", skill_pct: 34.2 },
+  };
+  const cascadeClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () =>
+      new Response(JSON.stringify(cascadePayload), { status: 200, headers: { "content-type": "application/json" } }),
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  const cascadeRes = await callTool(cascadeClient, "cohorra_hl_cascade", { coin: "BTC" });
+  assert.equal(cascadeRes.structuredContent.moves[0].map_usd, 14000000);
+  assert.equal(cascadeRes.structuredContent.moves[0].map_only_usd, 14000000);
+  assert.equal(cascadeRes.structuredContent.moves[1].map_usd, 11500001);
+  assert.equal(cascadeRes.structuredContent.moves[1].map_only_usd, 11500001);
+  assert.deepEqual(cascadeRes.structuredContent.forward_scorecard, { status: "ok", skill_pct: 34.2 });
+  assert.equal(cascadeRes.structuredContent.forward_record.scored, 30);
+});
+
+test("B4: cascade description uses '30%+ closer live' (no '+33.3%') and SERVER_INSTRUCTIONS includes 30 req/min keyless caveat", () => {
+  const cascadeSpec = TOOL_SPECS.find((t) => t.name === "cohorra_hl_cascade");
+  assert.match(cascadeSpec.description, /30%\+ closer live/);
+  assert.doesNotMatch(cascadeSpec.description, /\+33\.3%/);
+  assert.match(SERVER_INSTRUCTIONS, /30 req\/min/);
+  assert.match(SERVER_INSTRUCTIONS, /60 req\/min/);
+});

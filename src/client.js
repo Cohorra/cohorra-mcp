@@ -9,7 +9,16 @@ import { PACKAGE_VERSION, UpdateNotifier } from "./update.js";
 export class CohorraApiError extends Error {
   constructor(
     message,
-    { status = null, code = "api_error", retryAfterS = null, state = null, required = null, upgradeUrl = null } = {},
+    {
+      status = null,
+      code = "api_error",
+      retryAfterS = null,
+      state = null,
+      required = null,
+      upgradeUrl = null,
+      coveredCoins = null,
+      previewCoins = null,
+    } = {},
   ) {
     super(message);
     this.name = "CohorraApiError";
@@ -19,6 +28,8 @@ export class CohorraApiError extends Error {
     if (state) this.state = state;
     if (required) this.required = required;
     if (upgradeUrl) this.upgradeUrl = upgradeUrl;
+    if (Array.isArray(coveredCoins)) this.coveredCoins = coveredCoins;
+    if (Array.isArray(previewCoins)) this.previewCoins = previewCoins;
   }
 }
 
@@ -209,24 +220,34 @@ export class CohorraClient {
       const retryHeader = res.headers?.get?.("retry-after");
       const retryAfterS = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : null;
       const detail = body?.words ?? body?.error ?? body?.detail ?? `HTTP ${res.status}`;
-      const bodyError = typeof body?.error === "string" ? body.error : null;
+      const bodyError = typeof body?.error === "string" && body.error.trim() ? body.error.trim() : null;
       const code =
-        res.status === 401
-          ? "unauthorized"
-          : res.status === 403
-            ? "forbidden"
-            : res.status === 404
-              ? "not_found"
-              : res.status === 429
-                ? "rate_limited"
-                : res.status === 503 && bodyError
-                  ? bodyError
-                  : "upstream_error";
+        res.status === 400 && bodyError
+          ? bodyError
+          : res.status === 401
+            ? "unauthorized"
+            : res.status === 403
+              ? "forbidden"
+              : res.status === 404
+                ? "not_found"
+                : res.status === 429
+                  ? "rate_limited"
+                  : res.status === 503 && bodyError
+                    ? bodyError
+                    : "upstream_error";
       const err = new CohorraApiError(String(detail), { status: res.status, code, retryAfterS });
       if (body && typeof body === "object" && !Array.isArray(body)) {
         if (typeof body.state === "string") err.state = body.state;
         if (typeof body.required === "string") err.required = body.required;
         if (typeof body.upgrade_url === "string") err.upgradeUrl = body.upgrade_url;
+        if (Array.isArray(body.covered_coins)) {
+          const coins = body.covered_coins.filter((c) => typeof c === "string");
+          if (coins.length > 0) err.coveredCoins = coins;
+        }
+        if (Array.isArray(body.preview_coins)) {
+          const coins = body.preview_coins.filter((c) => typeof c === "string");
+          if (coins.length > 0) err.previewCoins = coins;
+        }
       }
       throw err;
     }

@@ -67,7 +67,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_cascade",
     description:
-      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (+33.3% closer live vs static maps). Covered (14 coins): BTC, ETH, SOL, HYPE, XRP, DOGE, ZEC, LINK, AAVE, XMR, NEAR, LIT, ARB, CASHCAT. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): BTC, ETH, SOL, HYPE, XRP, DOGE, ZEC, LINK, AAVE, XMR, NEAR, LIT, ARB, CASHCAT. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -98,7 +98,7 @@ export const TOOL_SPECS = [
           type: "string",
           enum: ALLOWED_TIMEFRAMES,
           default: "1h",
-          description: "Chart timeframe: 5m, 15m, 1h (default), or 4h.",
+          description: "Chart timeframe: 5m, 15m, 1h (default), 4h, or all.",
         },
         target_price: {
           type: "number",
@@ -544,10 +544,7 @@ function summarize(toolName, data) {
     }
     case "cohorra_range": {
       if (!data.available) return `${data.coin ?? "—"} (${data.timeframe ?? "—"}): ${data.reason ?? "unavailable"}`;
-      const lines = [
-        `Cohorra Range for ${data.coin ?? "—"} (${data.timeframe ?? "—"}, price ${data.price ?? "—"}, as of ${data.as_of ?? "unknown"})`,
-      ];
-      for (const h of Array.isArray(data.fan) ? data.fan : []) {
+      const formatFanLine = (h, indent = "  ") => {
         const cal = isFiniteNum(h.calibration?.outer_80_coverage)
           ? ` [80% live cov ${fmtSharePct(h.calibration.outer_80_coverage, 1)}]`
           : "";
@@ -562,7 +559,33 @@ function summarize(toolName, data) {
             odds = ` | P(>${to.target_price})=${fmtSharePct(to.p_above, 1)}`;
           }
         }
-        lines.push(`  +${h.horizon_min}m: q10 ${h.q10 ?? "—"} | q50 ${h.q50 ?? "—"} | q90 ${h.q90 ?? "—"}${cal}${odds}`);
+        return `${indent}+${h.horizon_min}m: q10 ${h.q10 ?? "—"} | q50 ${h.q50 ?? "—"} | q90 ${h.q90 ?? "—"}${cal}${odds}`;
+      };
+      if (data.by_timeframe && typeof data.by_timeframe === "object" && !Array.isArray(data.by_timeframe)) {
+        const tfNames = Array.isArray(data.available_timeframes)
+          ? data.available_timeframes
+          : Object.keys(data.by_timeframe);
+        const lines = [
+          `Cohorra Range for ${data.coin ?? "—"} (all timeframes: ${tfNames.join(", ") || "—"}, price ${data.price ?? "—"}, as of ${data.as_of ?? "unknown"})`,
+        ];
+        for (const tf of tfNames) {
+          const tfData = data.by_timeframe[tf];
+          if (!tfData || typeof tfData !== "object") continue;
+          lines.push(`  [${tf}] (t0 ${tfData.t0 ?? "—"}, price ${tfData.price ?? "—"})`);
+          for (const h of Array.isArray(tfData.fan) ? tfData.fan : []) {
+            lines.push(formatFanLine(h, "    "));
+          }
+          if (Array.isArray(tfData.withheld_horizons_min) && tfData.withheld_horizons_min.length > 0) {
+            lines.push(`    Withheld horizons (min): ${tfData.withheld_horizons_min.join(", ")}`);
+          }
+        }
+        return lines.join("\n");
+      }
+      const lines = [
+        `Cohorra Range for ${data.coin ?? "—"} (${data.timeframe ?? "—"}, price ${data.price ?? "—"}, as of ${data.as_of ?? "unknown"})`,
+      ];
+      for (const h of Array.isArray(data.fan) ? data.fan : []) {
+        lines.push(formatFanLine(h, "  "));
       }
       if (Array.isArray(data.withheld_horizons_min) && data.withheld_horizons_min.length > 0) {
         lines.push(`  Withheld horizons (min): ${data.withheld_horizons_min.join(", ")}`);
@@ -915,6 +938,7 @@ export async function callTool(client, name, args = {}) {
     if (typeof raw.tier === "string") data.tier = raw.tier;
     if (typeof raw.delayed === "boolean") data.delayed = raw.delayed;
     if (typeof raw.delay_hours === "number" && Number.isFinite(raw.delay_hours)) data.delay_hours = raw.delay_hours;
+    if (typeof raw.data_age_s === "number" && Number.isFinite(raw.data_age_s)) data.data_age_s = raw.data_age_s;
     if (typeof raw.preview_scope === "string") data.preview_scope = raw.preview_scope;
     if (raw.field_notes && typeof raw.field_notes === "object") data.field_notes = raw.field_notes;
     if (raw.sample_fixture === true) data.sample_fixture = true;

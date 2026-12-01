@@ -19,7 +19,7 @@ export const MAX_STDIO_LINE_BYTES = 256 * 1024;
 export const SERVER_INSTRUCTIONS =
   "Cohorra Data API serves Hyperliquid node chain-state aggregates, 6-DEX funding/OI spreads, multi-venue options dealer gamma/IV regime + US spot ETF flows, official US macro catalyst windows, derived CEX consensus (Hyperliquid, Binance, Bybit, OKX), and calibrated market-microstructure & 4h regime models (>=5 wallet privacy floor, zero wallet addresses). " +
   "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify model health across the 6 graded models before trusting outputs. " +
-  "(2) All 15 tools are read-only and idempotent — call independent tools in parallel: " +
+  "(2) All 15 tools are read-only and idempotent — select only the 2-4 independent tools needed for the question and run them in parallel (avoid firing all 15 blindly on turn 1, especially on keyless/Free which is rate-limited to 30 req/min per IP and 60 req/min per Free key): " +
   "regime & catalysts -> cohorra_regime_state + cohorra_options_regime + cohorra_range; " +
   "liquidation/squeeze risk -> cohorra_hl_levels + cohorra_hl_cascade; " +
   "execution sizing & passive vs taker -> cohorra_hl_order_cost + cohorra_hl_fill_forecast + cohorra_hl_book_walls + cohorra_hl_flow_regime; " +
@@ -146,6 +146,8 @@ export async function handleJsonRpc(msg, client) {
           ...(err.state ? { state: err.state } : {}),
           ...(err.required ? { required: err.required } : {}),
           ...(err.upgradeUrl ? { upgrade_url: err.upgradeUrl } : {}),
+          ...(Array.isArray(err.coveredCoins) && err.coveredCoins.length > 0 ? { covered_coins: err.coveredCoins } : {}),
+          ...(Array.isArray(err.previewCoins) && err.previewCoins.length > 0 ? { preview_coins: err.previewCoins } : {}),
           ...(err.code === "rate_limited"
             ? {
                 hint: client?.apiKey
