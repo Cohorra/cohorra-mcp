@@ -351,6 +351,59 @@ export const TOOL_SPECS = [
       },
     },
   },
+  {
+    name: "cohorra_world_fan",
+    description:
+      "Calibrated 2-hour joint probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (Cohorra-World-53M-Pro, updated every 5 min). Live across all 58 markets on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Covered Hyperliquid crypto or HIP-3 symbol (58 markets, e.g. BTC, ETH, SOL, HYPE, xyz:NVDA; default BTC).",
+        },
+      },
+    },
+  },
+  {
+    name: "cohorra_world_what_if",
+    description:
+      "Interactive <10 ms Block Schur-Complement cross-asset What-If stress test across 58 Hyperliquid crypto + HIP-3 equities/macro markets: shock 1 asset on Builder ($79/mo, ±25%, top-4 contagion) or up to 2–4 assets + optional portfolio tail VaR/CVaR + sector contagion matrix on Scale ($199/mo, -45% to +80%).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          description: "Optional target market to inspect conditioned 2h fan (defaults to shock_asset).",
+        },
+        shock_asset: {
+          type: "string",
+          description: "Primary asset to shock (e.g. BTC, ETH, SOL, xyz:NVDA).",
+        },
+        shock_pct: {
+          type: "number",
+          description: "Primary 2h shock magnitude in percent (Builder: -25 to +25; Scale: -45 to +80).",
+        },
+        shock_2_asset: {
+          type: "string",
+          description: "Optional second simultaneous shocked asset (Scale only).",
+        },
+        shock_2_pct: {
+          type: "number",
+          description: "Optional second shock magnitude in percent (Scale only).",
+        },
+        portfolio: {
+          type: "object",
+          description: 'Optional map of asset symbol to fractional portfolio weight (e.g. {"BTC": 0.6, "SOL": -0.2}, where 1.0 = 100% of NAV) for 2h tail VaR/CVaR (Scale only).',
+        },
+      },
+      required: ["shock_asset", "shock_pct"],
+    },
+  },
 ];
 
 export const PROMPT_SPECS = [
@@ -740,6 +793,24 @@ function summarize(toolName, data) {
       const rv4 = isFiniteNum(data.expected_rv_4h_bps) ? `${data.expected_rv_4h_bps} bps` : "—";
       return `4h regime state (${data.coin ?? "all"}): ${reg} (stress ${sc}, exp 4h RV ${rv4}, next macro ${macro})`;
     }
+    case "cohorra_world_fan": {
+      const sym = data.symbol ?? data.coin ?? "—";
+      const px = isFiniteNum(data.price) ? `$${data.price}` : "—";
+      const q10 = isFiniteNum(data.ret_2h_q10_pct) ? `${data.ret_2h_q10_pct}%` : "—";
+      const q50 = isFiniteNum(data.ret_2h_q50_pct) ? `${data.ret_2h_q50_pct}%` : "—";
+      const q90 = isFiniteNum(data.ret_2h_q90_pct) ? `${data.ret_2h_q90_pct}%` : "—";
+      return `World 2h fan (${sym}, price ${px}, origin ${data.origin_ts_utc ?? "—"}): 2h q10 ${q10} | q50 ${q50} | q90 ${q90}`;
+    }
+    case "cohorra_world_what_if": {
+      const tf = data.target_fan && typeof data.target_fan === "object" ? data.target_fan : {};
+      const sym = tf.symbol ?? "—";
+      const shocks = Array.isArray(data.shocks)
+        ? data.shocks.map((s) => `${s?.asset ?? "?"} ${isFiniteNum(s?.pct) ? (s.pct > 0 ? `+${s.pct}%` : `${s.pct}%`) : "?"}`).join(", ")
+        : "—";
+      const delta = isFiniteNum(tf.delta_vs_base_pct) ? `${tf.delta_vs_base_pct > 0 ? "+" : ""}${tf.delta_vs_base_pct}%` : "—";
+      const nCont = Array.isArray(data.contagion_top) ? data.contagion_top.length : 0;
+      return `World 2h What-If (${sym} under ${shocks}): conditioned 2h delta ${delta}, ${nCont} contagion mover(s)`;
+    }
     default:
       return JSON.stringify(data);
   }
@@ -923,6 +994,45 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_regime_state": {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
       raw = await client.fetchRegimeState(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_world_fan": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "BTC";
+      raw = await client.fetchWorldFan(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_world_what_if": {
+      const shockAsset = normalizeCoin(args.shock_asset);
+      if (typeof args.shock_pct === "boolean" || args.shock_pct === "" || args.shock_pct === null || args.shock_pct === undefined) {
+        throw new InvalidArgumentsError("shock_pct must be a finite number");
+      }
+      const shockPct = Number(args.shock_pct);
+      if (!Number.isFinite(shockPct)) {
+        throw new InvalidArgumentsError("shock_pct must be a finite number");
+      }
+      const shocks = [{ asset: shockAsset, pct: shockPct }];
+      if (args.shock_2_asset !== undefined && args.shock_2_asset !== null && args.shock_2_asset !== "") {
+        const s2Asset = normalizeCoin(args.shock_2_asset);
+        if (typeof args.shock_2_pct === "boolean" || args.shock_2_pct === "" || args.shock_2_pct === null || args.shock_2_pct === undefined) {
+          throw new InvalidArgumentsError("shock_2_pct must be a finite number when shock_2_asset is set");
+        }
+        const s2Pct = Number(args.shock_2_pct);
+        if (!Number.isFinite(s2Pct)) {
+          throw new InvalidArgumentsError("shock_2_pct must be a finite number");
+        }
+        shocks.push({ asset: s2Asset, pct: s2Pct });
+      }
+      const targetCoin = args.coin ? normalizeCoin(args.coin) : shockAsset;
+      const body = { symbol: targetCoin, shocks };
+      if (args.portfolio !== undefined && args.portfolio !== null) {
+        if (typeof args.portfolio !== "object" || Array.isArray(args.portfolio)) {
+          throw new InvalidArgumentsError("portfolio must be an object mapping asset symbols to fractional weights (e.g. 0.5, -0.2)");
+        }
+        body.portfolio = args.portfolio;
+      }
+      raw = await client.fetchWorldWhatIf(body);
       data = raw;
       break;
     }

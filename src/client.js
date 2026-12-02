@@ -157,21 +157,27 @@ export class CohorraClient {
     }
   }
 
-  async _fetchJsonUncached(url, headers = {}) {
+  async _fetchJsonUncached(url, headers = {}, { method = "GET", bodyPayload = undefined } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res;
     let text;
     try {
-      res = await this.fetch(url, {
-        method: "GET",
-        headers: {
-          accept: "application/json",
-          "user-agent": `cohorra-mcp/${this.currentVersion}`,
-          ...headers,
-        },
+      const reqHeaders = {
+        accept: "application/json",
+        "user-agent": `cohorra-mcp/${this.currentVersion}`,
+        ...headers,
+      };
+      const init = {
+        method,
+        headers: reqHeaders,
         signal: controller.signal,
-      });
+      };
+      if (bodyPayload !== undefined) {
+        reqHeaders["content-type"] = "application/json";
+        init.body = JSON.stringify(bodyPayload);
+      }
+      res = await this.fetch(url, init);
       text = await res.text();
     } catch (err) {
       const isAbort = err?.name === "AbortError" || controller.signal.aborted;
@@ -488,5 +494,23 @@ export class CohorraClient {
     }
     const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
     return this._getJson(`${this.apiUrl}/v1/data/regime/state${qs}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchWorldFan(coin = "BTC") {
+    if (this.mode === "fixtures") {
+      return this._readCoinFixture("world_fan", coin || "BTC");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/world/fan${qs}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchWorldWhatIf(payload = {}) {
+    if (this.mode === "fixtures") {
+      return this._readFixture("world_what_if_sol.json");
+    }
+    return this._fetchJsonUncached(`${this.apiUrl}/v1/data/world/what-if`, this._apiHeaders(), {
+      method: "POST",
+      bodyPayload: payload,
+    });
   }
 }

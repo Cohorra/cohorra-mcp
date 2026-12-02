@@ -1,0 +1,56 @@
+{
+  "schema": "world-what-if-members/1",
+  "access": "everyone",
+  "product": "cohorra_world_what_if",
+  "origin_ts_s": 1796215200,
+  "origin_ts_utc": "2026-12-02T12:40:00Z",
+  "shock_mode": "conditioned",
+  "elapsed_ms": 4.2,
+  "shocks": [{ "asset": "BTC", "pct": -8.0, "decay_steps": 4, "strength": 1.0 }],
+  "target_fan": {
+    "schema": "world-fan-members/1",
+    "access": "everyone",
+    "symbol": "SOL",
+    "market_symbol": "SOL",
+    "group": "crypto_major",
+    "price": 140.0,
+    "ret_1h_q50_pct": -5.12,
+    "ret_2h_q10_pct": -14.2,
+    "ret_2h_q50_pct": -10.45,
+    "ret_2h_q90_pct": -6.3,
+    "delta_vs_base_pct": -10.45,
+    "prob_down_2sigma_pct": 94.0,
+    "prob_up_2sigma_pct": 0.0
+  },
+  "contagion_top": [
+    {
+      "symbol": "SOL",
+      "market_symbol": "SOL",
+      "group": "crypto_major",
+      "ret_2h_q10_pct": -14.2,
+      "ret_2h_q50_pct": -10.45,
+      "ret_2h_q90_pct": -6.3,
+      "delta_vs_base_pct": -10.45,
+      "prob_down_2sigma_pct": 94.0,
+      "prob_up_2sigma_pct": 0.0,
+      "shocked": false
+    },
+    {
+      "symbol": "ETH",
+      "market_symbol": "ETH",
+      "group": "crypto_major",
+      "ret_2h_q10_pct": -12.4,
+      "ret_2h_q50_pct": -9.0,
+      "ret_2h_q90_pct": -5.5,
+      "delta_vs_base_pct": -9.1,
+      "prob_down_2sigma_pct": 91.0,
+      "prob_up_2sigma_pct": 0.0,
+      "shocked": false
+    }
+  ],
+  "group_summary": {
+    "crypto_major": { "mean_median_2h_pct": -9.15, "mean_delta_vs_base_pct": -9.18 }
+  },
+  "portfolio": null,
+  "freshness": { "status": "live", "stale": false, "age_s": 25, "words": "" }
+}

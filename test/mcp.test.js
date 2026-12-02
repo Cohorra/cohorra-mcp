@@ -126,7 +126,7 @@ test("cohorra_range summary prints tail bounds instead of fake 10% point probabi
   assert.match(low.content[0].text, /P\(>20000\) >= 90\.0% \(below q10 tail\)/);
 });
 
-test("all 15 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
+test("all 17 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
   const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
 
   const scorecard = await callTool(client, "cohorra_scorecard", {});
@@ -225,6 +225,16 @@ test("all 15 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(reg.structuredContent.product, "cohorra_regime_state");
   assert.equal(reg.structuredContent.regime, "trending_orderly");
   assert.match(reg.content[0].text, /4h regime state \(BTC\): trending_orderly/);
+
+  const wfan = await callTool(client, "cohorra_world_fan", { coin: "BTC" });
+  assert.equal(wfan.structuredContent.product, "cohorra_world_fan");
+  assert.equal(wfan.structuredContent.symbol, "BTC");
+  assert.match(wfan.content[0].text, /World 2h fan \(BTC/);
+
+  const wwi = await callTool(client, "cohorra_world_what_if", { coin: "SOL", shock_asset: "BTC", shock_pct: -8 });
+  assert.equal(wwi.structuredContent.product, "cohorra_world_what_if");
+  assert.equal(wwi.structuredContent.target_fan.symbol, "SOL");
+  assert.match(wwi.content[0].text, /World 2h What-If \(SOL/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -347,7 +357,7 @@ test("CohorraClient caches responses within TTL, deduplicates concurrent calls, 
   assert.equal(calls, 4);
 });
 
-test("stdio subprocess handles initialize instructions, tools/list, and all 15 tools/call requests", async () => {
+test("stdio subprocess handles initialize instructions, tools/list, and all 17 tools/call requests", async () => {
   const child = spawn(process.execPath, [BIN_PATH, "--fixtures", FIXTURES_DIR], {
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -371,6 +381,8 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 15 t
     { jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "cohorra_hl_flow_regime", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "cohorra_hl_fill_forecast", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "cohorra_regime_state", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 18, method: "tools/call", params: { name: "cohorra_world_fan", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 19, method: "tools/call", params: { name: "cohorra_world_what_if", arguments: { coin: "SOL", shock_asset: "BTC", shock_pct: -8 } } },
   ];
 
   const stdoutPromise = new Promise((resolve, reject) => {
@@ -400,11 +412,11 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 15 t
     .split("\n")
     .map((l) => JSON.parse(l));
 
-  assert.equal(responses.length, 17);
+  assert.equal(responses.length, 19);
   assert.equal(responses[0].result.serverInfo.name, "cohorra-mcp");
   assert.equal(responses[0].result.instructions, SERVER_INSTRUCTIONS);
   assert.equal(responses[1].result.tools.length, TOOL_SPECS.length);
-  assert.equal(TOOL_SPECS.length, 15);
+  assert.equal(TOOL_SPECS.length, 17);
   for (let i = 2; i < responses.length; i++) {
     assert.equal(responses[i].error, undefined);
     assert.equal(responses[i].result.isError, undefined);
@@ -412,7 +424,7 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 15 t
   }
 });
 
-test("all 15 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 4 built-in MCP prompts", async () => {
+test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 4 built-in MCP prompts", async () => {
   for (const spec of TOOL_SPECS) {
     assert.equal(spec.annotations?.readOnlyHint, true, `${spec.name} readOnlyHint`);
     assert.equal(spec.annotations?.destructiveHint, false, `${spec.name} destructiveHint`);

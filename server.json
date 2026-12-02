@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
   "name": "io.github.Cohorra/cohorra-mcp",
   "description": "15 crypto quant MCP tools: HL liquidations (357 perps), cascades, fill odds, options GEX & regime.",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "websiteUrl": "https://cohorra.com/data/docs",
   "repository": {
     "url": "https://github.com/Cohorra/cohorra-mcp",
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "@cohorra/mcp",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "transport": {
         "type": "stdio"
       },
