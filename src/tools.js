@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Calibrated 2-hour joint probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (Cohorra-World-53M-Pro, updated every 5 min). Live across all 58 markets on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+      "Calibrated 2-hour joint probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Live across all 58 markets on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -395,6 +395,22 @@ export const TOOL_SPECS = [
         shock_2_pct: {
           type: "number",
           description: "Optional second shock magnitude in percent (Scale only).",
+        },
+        shock_3_asset: {
+          type: "string",
+          description: "Optional third simultaneous shocked asset (Scale only).",
+        },
+        shock_3_pct: {
+          type: "number",
+          description: "Optional third shock magnitude in percent (Scale only).",
+        },
+        shock_4_asset: {
+          type: "string",
+          description: "Optional fourth simultaneous shocked asset (Scale only).",
+        },
+        shock_4_pct: {
+          type: "number",
+          description: "Optional fourth shock magnitude in percent (Scale only).",
         },
         portfolio: {
           type: "object",
@@ -1013,16 +1029,26 @@ export async function callTool(client, name, args = {}) {
         throw new InvalidArgumentsError("shock_pct must be a finite number");
       }
       const shocks = [{ asset: shockAsset, pct: shockPct }];
-      if (args.shock_2_asset !== undefined && args.shock_2_asset !== null && args.shock_2_asset !== "") {
-        const s2Asset = normalizeCoin(args.shock_2_asset);
-        if (typeof args.shock_2_pct === "boolean" || args.shock_2_pct === "" || args.shock_2_pct === null || args.shock_2_pct === undefined) {
-          throw new InvalidArgumentsError("shock_2_pct must be a finite number when shock_2_asset is set");
+      for (const n of [2, 3, 4]) {
+        const assetKey = `shock_${n}_asset`;
+        const pctKey = `shock_${n}_pct`;
+        const rawA = args[assetKey];
+        const rawP = args[pctKey];
+        const hasA = rawA !== undefined && rawA !== null && String(rawA).trim() !== "";
+        const hasP = rawP !== undefined && rawP !== null && rawP !== "";
+        if (!hasA && !hasP) continue;
+        if (!hasA) {
+          throw new InvalidArgumentsError(`${assetKey} is required when ${pctKey} is set`);
         }
-        const s2Pct = Number(args.shock_2_pct);
-        if (!Number.isFinite(s2Pct)) {
-          throw new InvalidArgumentsError("shock_2_pct must be a finite number");
+        const sAsset = normalizeCoin(rawA);
+        if (typeof rawP === "boolean" || rawP === "" || rawP === null || rawP === undefined) {
+          throw new InvalidArgumentsError(`${pctKey} must be a finite number when ${assetKey} is set`);
         }
-        shocks.push({ asset: s2Asset, pct: s2Pct });
+        const sPct = Number(rawP);
+        if (!Number.isFinite(sPct)) {
+          throw new InvalidArgumentsError(`${pctKey} must be a finite number`);
+        }
+        shocks.push({ asset: sAsset, pct: sPct });
       }
       const targetCoin = args.coin ? normalizeCoin(args.coin) : shockAsset;
       const body = { symbol: targetCoin, shocks };

@@ -51,6 +51,8 @@
   "group_summary": {
     "crypto_major": { "mean_median_2h_pct": -9.15, "mean_delta_vs_base_pct": -9.18 }
   },
+  "state": "fixture",
+  "sample_fixture": true,
   "portfolio": null,
-  "freshness": { "status": "live", "stale": false, "age_s": 25, "words": "" }
+  "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." }
 }

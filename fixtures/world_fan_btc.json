@@ -37,6 +37,8 @@
   "pred_vol_usd_ratio": 1.14,
   "prob_down_2sigma_pct": 3.2,
   "prob_up_2sigma_pct": 3.5,
-  "freshness": { "status": "live", "stale": false, "age_s": 25, "words": "" },
+  "state": "fixture",
+  "sample_fixture": true,
+  "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." },
   "n_samples": 64
 }
