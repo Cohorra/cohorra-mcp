@@ -27,7 +27,7 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 | Tool | Coverage | Free / Keyless | Builder (`$79`) | Scale (`$199`) | Description |
 |---|---|---|---|---|---|
 | `cohorra_world_fan` | 58 HL crypto + HIP-3 equities/macro markets | 24h delayed (`BTC`/`ETH`) | Live (5m) | Live (5m) | Calibrated 2h joint probability fan (`q10`–`q90` in 5m steps, predicted 5m vol, ±2σ tail odds) |
-| `cohorra_world_what_if` | 58 HL crypto + HIP-3 equities/macro markets | Builder+ | Live (1 shock, ±25%, top-4 contagion) | Live (2–4 shocks, -45%/+80%, portfolio VaR/CVaR, sector contagion) | `<10 ms` Block Schur-Complement cross-asset shock contagion stress test |
+| `cohorra_world_what_if` | 58 HL crypto + HIP-3 equities/macro markets | Builder+ | Live (1 shock, ±25%, top-4 contagion) | Live (2–4 shocks, -45%/+80%, top-12 contagion, portfolio VaR/CVaR, sector summary; full 57-asset contagion via `/v1/data/world/contagion`) | Analytical MVT-t (`df=5`) Block Schur-Complement stress test over unconditional 2h paths (6σ single & joint Mahalanobis clamp) |
 | `cohorra_scorecard` | 6 graded model feeds | Live (30m) | Live (30m) | Live (30m) | Rolling verification scorecard across 6 graded models (`hl_cascade`, `range`, `hl_book_walls`, `hl_funding_forecast`, `hl_order_cost`, experimental `hl_wallet_groups`) & automatic circuit-breaker status |
 | `cohorra_hl_levels` | 357 main & HIP-3 perps | 24h delayed | Nightly (~5:30 AM ET, 24h) | Nightly (~5:30 AM ET, 96h) | Whole-chain HL liquidation levels (`>=5` wallet floor) |
 | `cohorra_hl_positioning` | 357 main & HIP-3 perps | 24h delayed | Nightly (~5:30 AM ET, 24h) | Nightly (~5:30 AM ET, 96h) | Aggregated HL market-wide positioning & crowding |

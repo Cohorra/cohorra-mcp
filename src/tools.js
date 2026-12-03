@@ -370,7 +370,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "Interactive <10 ms Block Schur-Complement cross-asset What-If stress test across 58 Hyperliquid crypto + HIP-3 equities/macro markets: shock 1 asset on Builder ($79/mo, ±25%, top-4 contagion) or up to 2–4 assets + optional portfolio tail VaR/CVaR + sector contagion matrix on Scale ($199/mo, -45% to +80%).",
+      "Analytical Multivariate Student-t (df=5) Block Schur-Complement What-If conditioning over 58-asset unconditional 2h paths across Hyperliquid crypto + HIP-3 equities/macro markets (6σ single and joint Mahalanobis clamp; not trained conditional inference): shock 1 asset on Builder ($79/mo, ±25%, top-4 contagion) or up to 2–4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($199/mo, -45% to +80%; full 57-asset contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",

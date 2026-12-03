@@ -33,7 +33,7 @@ export const SERVER_INSTRUCTIONS =
   "(5) TIERS, CADENCE & DELAY: True refresh cadences are updated every 3-10 min for live models/book/DEX/CEX (10m order cost, 30m scorecard & wallet groups), hourly for funding forecasts, and nightly hourly snapshots for chain levels/positioning. " +
   "Free/keyless returns live scorecard plus 24h-delayed data & BTC/ETH previews; " +
   "Builder ($79/mo, 120 req/min) unlocks live HL tools + live 6-DEX funding/OI + options regime + HL flow toxicity + passive fill forecast + cross-market 4h regime + live 58-asset World 2h fans & 1-shock What-If (and receives 24h-delayed BTC/ETH previews on Scale-only tools); " +
-  "Scale ($199/mo, 600 req/min) adds live multi-venue funding forecasts/spreads + live CEX consensus + multi-shock World 2h What-If with full 58-asset contagion & portfolio VaR/CVaR + 96h window + Series v1. Always cite as_of and delay_hours. " +
+  "Scale ($199/mo, 600 req/min) adds live multi-venue funding forecasts/spreads + live CEX consensus + multi-shock World 2h What-If (top-12 contagion & portfolio VaR/CVaR on cohorra_world_what_if; full 57-asset contagion via /v1/data/world/contagion) + 96h window + Series v1. Always cite as_of and delay_hours. " +
   "Identical recent calls are cached locally in-process (30-120s).";
 
 export async function handleJsonRpc(msg, client) {
