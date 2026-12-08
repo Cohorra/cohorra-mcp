@@ -92,7 +92,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Covered market symbol (33 markets: 9 crypto + 24 HIP-3, e.g. BTC, ETH, SOL, HYPE, xyz:NVDA).",
+          description: "Covered market symbol (33 markets: 9 crypto + 24 HIP-3, e.g. BTC, ETH, SOL, XRP, xyz:NVDA, xyz:GOLD).",
         },
         timeframe: {
           type: "string",
