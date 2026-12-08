@@ -2052,3 +2052,31 @@ test("B4: cascade description uses '30%+ closer live' (no '+33.3%') and SERVER_I
   assert.match(SERVER_INSTRUCTIONS, /30 req\/min/);
   assert.match(SERVER_INSTRUCTIONS, /60 req\/min/);
 });
+
+test("normalizeRange preserves server note on empty/withheld timeframes and instructions describe omit-coin Free previews", () => {
+  const emptyAll = normalizeRange(
+    {
+      coin: "xyz:NBIS",
+      as_of: "2026-12-08T17:00:00Z",
+      available_timeframes: [],
+      by_timeframe: {},
+      note: "No 5m+ forecast horizons are currently active for this market.",
+    },
+    { coin: "xyz:NBIS", timeframe: "all" },
+  );
+  assert.equal(emptyAll.available, false);
+  assert.equal(emptyAll.note, "No 5m+ forecast horizons are currently active for this market.");
+
+  const emptySingle = normalizeRange(
+    {
+      coin: "ETH",
+      as_of: "2026-12-08T17:00:00Z",
+      available_timeframes: ["5m", "15m", "1h"],
+      by_timeframe: { "4h": { price: 2500, horizons_min: [], bands: {}, withdrawn: [{ h_min: 720 }] } },
+      note: "No active forecast horizons on timeframe '4h' right now; active timeframes for ETH: 5m, 15m, 1h.",
+    },
+    { coin: "ETH", timeframe: "4h" },
+  );
+  assert.equal(emptySingle.note, "No active forecast horizons on timeframe '4h' right now; active timeframes for ETH: 5m, 15m, 1h.");
+  assert.match(SERVER_INSTRUCTIONS, /returns the 24h-delayed BTC & ETH preview subset/);
+});
