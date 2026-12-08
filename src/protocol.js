@@ -17,21 +17,28 @@ export const PROTOCOL_VERSION = "2025-03-26";
 export const MAX_STDIO_LINE_BYTES = 256 * 1024;
 
 export const SERVER_INSTRUCTIONS =
-  "Cohorra Data API serves 17 read-only tools across Hyperliquid node chain-state aggregates, calibrated market-microstructure, 4h regime & 58-asset joint 2h World Pro scenario models (>=5 wallet privacy floor, zero wallet addresses), permissionless 6-DEX perp funding, multi-venue options gamma/IV regime + US spot ETF flows, official US macro catalyst windows, and cross-venue CEX consensus. " +
-  "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify model health across the 6 graded models before trusting outputs. " +
+  "Cohorra Data API serves 17 read-only tools and 6 built-in prompts across Hyperliquid node chain-state aggregates, calibrated market-microstructure, 4h regime & 58-asset joint 2h World Pro scenario models (>=5 wallet privacy floor, zero wallet addresses), permissionless 6-DEX perp funding, multi-venue options gamma/IV regime + US spot ETF flows, official US macro catalyst windows, and cross-venue CEX consensus. " +
+  "OPTIMAL WORKFLOW: (1) Call cohorra_scorecard once per session to verify live rolling coverage, skill, and degradation status across the 5 graded live models (hl_wallet_groups is listed as experimental, not graded) before trusting outputs. " +
   "(2) All 17 tools are read-only and idempotent — select only the 2-4 independent tools needed for the question and run them in parallel (avoid firing all 17 blindly on turn 1, especially on keyless/Free which is rate-limited to 30 req/min per IP and 60 req/min per Free key): " +
   "joint 58-asset 2h forecasts & cross-asset shock contagion -> cohorra_world_fan + cohorra_world_what_if; " +
   "regime & catalysts -> cohorra_regime_state + cohorra_options_regime + cohorra_range; " +
   "liquidation/squeeze risk -> cohorra_hl_levels + cohorra_hl_cascade; " +
   "execution sizing & passive vs taker -> cohorra_hl_order_cost + cohorra_hl_fill_forecast + cohorra_hl_book_walls + cohorra_hl_flow_regime; " +
   "funding carry & arb -> cohorra_dex_funding(view='spreads') + cohorra_funding_forecast(venue='all') + cohorra_cex_context. " +
-  "(3) Pass hours=1 (default) on levels/positioning for latest snapshots to save ~80% context tokens; request hours>1 only for multi-hour trends. " +
-  "(4) EXACT COVERAGE (avoid 404s): world_fan & world_what_if=58 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5m); levels/positioning=357 HL perps; dex_funding=960+ coins across 6 DEXs (Hyperliquid,Lighter,Paradex,dYdX,Extended,Aster); " +
-  "options_regime=5 coins (BTC,ETH,SOL,XRP,DOGE across OKX/Bybit/Binance); hl_flow_regime, hl_fill_forecast & regime_state=14 liquid HL crypto perps; " +
-  "cex_context=14 liquid crypto coins (HL+Binance+Bybit+OKX); cascade=14; funding_forecast=13 (HL+Binance+OKX); book_walls & order_cost=10 liquid crypto perps (no HIP-3); " +
-  "range=33 markets (9 crypto + 24 HIP-3); wallet_groups=~290+ (experimental, descriptive only). " +
-  "(5) TIERS, CADENCE & DELAY: True refresh cadences are updated every 3-10 min for live models/book/DEX/CEX (10m order cost, 30m scorecard & wallet groups), hourly for funding forecasts, and nightly hourly snapshots for chain levels/positioning. " +
-  "Free/keyless returns live scorecard plus 24h-delayed data & BTC/ETH previews; " +
+  "(3) Pass hours=1 (default) on levels/positioning for latest snapshots to save ~80% context tokens; request hours>1 only for multi-hour trends; use limit on cohorra_hl_wallet_groups to bound response size. " +
+  "(4) EXACT COVERAGE (note the two distinct 14-coin lists to avoid 404s): " +
+  "world_fan & world_what_if=58 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5m; accepts bare or xyz: symbols e.g. NVDA or xyz:NVDA, FART); " +
+  "levels/positioning=360+ main & HIP-3 perps; " +
+  "dex_funding=900+ canonical coins across 6 DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster; Aster reports funding without OI); " +
+  "options_regime=5 coins (BTC, ETH, SOL, XRP, DOGE across OKX/Bybit/Binance); " +
+  "hl_flow_regime, hl_fill_forecast & regime_state=14 HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC — includes AVAX/SUI); " +
+  "cascade & cex_context=14 HL crypto perps (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC — includes CASHCAT/LIT, not AVAX/SUI); " +
+  "funding_forecast=13 coins (AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; HL+Binance+OKX); " +
+  "book_walls & order_cost=10 liquid crypto perps (AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP; no HIP-3); " +
+  "range=33 markets (9 crypto: AAVE, BTC, DOGE, ETH, LINK, NEAR, SOL, XRP, ZEC + 24 HIP-3 xyz:* equities/indices/commodities; pass timeframe='all' for full coverage since default '1h' is often withheld on equities — horizons vary by market due to positive-edge/quiet-tape withholding and 1m-only exclusions, so empty fan on HTTP 200 is intentional withholding); " +
+  "wallet_groups=~240+ active markets across cohorts (experimental, descriptive holdings only). " +
+  "(5) TIERS, CADENCE & DELAY: True refresh cadences are 3-10 min for live models/book/DEX/CEX (5m World 2h, 10m order cost, 30m scorecard & wallet groups), hourly for funding forecasts, and nightly (~5:30 AM ET) for hourly chain levels/positioning. " +
+  "Free/keyless returns live scorecard plus 24h-delayed levels/positioning and 24h-delayed BTC & ETH previews (IMPORTANT: on Free/keyless — and Builder for cex_context — pass coin='BTC' or 'ETH' rather than omitting coin on cex_context, options_regime, hl_flow_regime, hl_fill_forecast, regime_state, and dex_funding, or the API returns a plan error; wallet_groups Free preview scopes forced_liq_levels to BTC/ETH); " +
   "Builder ($79/mo, 120 req/min) unlocks live HL tools + live 6-DEX funding/OI + options regime + HL flow toxicity + passive fill forecast + cross-market 4h regime + live 58-asset World 2h fans & 1-shock What-If (and receives 24h-delayed BTC/ETH previews on Scale-only tools); " +
   "Scale ($199/mo, 600 req/min) adds live multi-venue funding forecasts/spreads + live CEX consensus + multi-shock World 2h What-If (top-12 contagion & portfolio VaR/CVaR on cohorra_world_what_if; full 57-asset contagion via /v1/data/world/contagion) + 96h window + Series v1. Always cite as_of and delay_hours. " +
   "Identical recent calls are cached locally in-process (30-120s).";

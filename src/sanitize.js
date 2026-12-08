@@ -441,13 +441,23 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
 
   const tfDoc = byTf[timeframe] ?? null;
 
+  const availableTimeframes = [
+    ...CANONICAL_RANGE_TIMEFRAMES.filter((k) => byTf[k] && typeof byTf[k] === "object" && !Array.isArray(byTf[k])),
+    ...Object.keys(byTf)
+      .filter((k) => !CANONICAL_RANGE_TIMEFRAMES.includes(k) && byTf[k] && typeof byTf[k] === "object" && !Array.isArray(byTf[k]))
+      .sort(),
+  ];
+  const reportedTimeframes = Array.isArray(clean.available_timeframes)
+    ? clean.available_timeframes.filter((x) => typeof x === "string")
+    : availableTimeframes;
+
   if (!tfDoc) {
     return {
       product: "cohorra_range",
       coin,
       timeframe,
       available: false,
-      available_timeframes: Object.keys(byTf),
+      available_timeframes: reportedTimeframes,
       as_of: typeof clean.as_of === "string" ? clean.as_of : null,
       reason: `No Range forecast available for ${coin} on ${timeframe}.`,
     };
@@ -459,6 +469,7 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
     coin: clean.coin ?? coin,
     timeframe,
     available: true,
+    available_timeframes: reportedTimeframes,
     as_of: typeof clean.as_of === "string" ? clean.as_of : tfDoc.issued_at ?? null,
     ...(typeof clean.anchor_note === "string" ? { anchor_note: clean.anchor_note } : {}),
     t0: normalized.t0,

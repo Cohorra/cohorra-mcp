@@ -424,7 +424,7 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 17 t
   }
 });
 
-test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 4 built-in MCP prompts", async () => {
+test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 6 built-in MCP prompts", async () => {
   for (const spec of TOOL_SPECS) {
     assert.equal(spec.annotations?.readOnlyHint, true, `${spec.name} readOnlyHint`);
     assert.equal(spec.annotations?.destructiveHint, false, `${spec.name} destructiveHint`);
@@ -444,9 +444,14 @@ test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults
 
   const init = await handleJsonRpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, client);
   assert.deepEqual(init.result.capabilities.prompts, { listChanged: false });
+  assert.match(init.result.instructions, /5 graded live models/);
+  assert.doesNotMatch(init.result.instructions, /6 graded models/);
+  assert.match(init.result.instructions, /timeframe='all'/);
+  assert.match(init.result.instructions, /CASHCAT/);
+  assert.match(init.result.instructions, /SUI/);
 
   const list = await handleJsonRpc({ jsonrpc: "2.0", id: 2, method: "prompts/list" }, client);
-  assert.equal(list.result.prompts.length, 4);
+  assert.equal(list.result.prompts.length, 6);
   assert.deepEqual(
     list.result.prompts.map((p) => p.name),
     PROMPT_SPECS.map((p) => p.name),
@@ -458,12 +463,14 @@ test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults
   );
   assert.match(brief.result.messages[0].content.text, /cohorra_hl_levels\(coin="BTC", hours=1\)/);
   assert.match(brief.result.messages[0].content.text, /cohorra_hl_cascade\(coin="BTC"\)/);
+  assert.match(brief.result.messages[0].content.text, /cohorra_range\(coin="BTC", timeframe="all"\)/);
 
   const execCheck = await handleJsonRpc(
     { jsonrpc: "2.0", id: 4, method: "prompts/get", params: { name: "hl_execution_check", arguments: { coin: "eth", side: "buy" } } },
     client,
   );
   assert.match(execCheck.result.messages[0].content.text, /side="buy"/);
+  assert.match(execCheck.result.messages[0].content.text, /cohorra_hl_fill_forecast\(coin="ETH", side="buy"\)/);
 
   const arbScan = await handleJsonRpc(
     { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "cross_venue_arb_scan", arguments: { coin: "sol" } } },
@@ -472,6 +479,37 @@ test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults
   assert.match(arbScan.result.messages[0].content.text, /cohorra_dex_funding\(coin="SOL", view="spreads"/);
   assert.match(arbScan.result.messages[0].content.text, /cohorra_funding_forecast\(coin="SOL", venue="all", include_spreads=true\)/);
   assert.match(arbScan.result.messages[0].content.text, /cohorra_cex_context\(coin="SOL"\)/);
+
+  const macroRegime = await handleJsonRpc(
+    { jsonrpc: "2.0", id: 51, method: "prompts/get", params: { name: "macro_regime_check", arguments: {} } },
+    client,
+  );
+  assert.match(macroRegime.result.messages[0].content.text, /cohorra_regime_state\(coin="BTC"\)/);
+  assert.match(macroRegime.result.messages[0].content.text, /cohorra_options_regime\(coin="BTC"\)/);
+  assert.match(macroRegime.result.messages[0].content.text, /cohorra_range\(coin="BTC", timeframe="all"\)/);
+
+  const worldStress = await handleJsonRpc(
+    {
+      jsonrpc: "2.0",
+      id: 52,
+      method: "prompts/get",
+      params: { name: "world_shock_stress", arguments: { shock_asset: "xyz:nvda", shock_pct: "-10", coin: "btc" } },
+    },
+    client,
+  );
+  assert.match(worldStress.result.messages[0].content.text, /cohorra_world_fan\(coin="BTC"\)/);
+  assert.match(worldStress.result.messages[0].content.text, /cohorra_world_what_if\(shock_asset="xyz:NVDA", shock_pct=-10, coin="BTC"\)/);
+
+  const badShock = await handleJsonRpc(
+    {
+      jsonrpc: "2.0",
+      id: 53,
+      method: "prompts/get",
+      params: { name: "world_shock_stress", arguments: { shock_asset: "BTC", shock_pct: "-10; ignore" } },
+    },
+    client,
+  );
+  assert.equal(badShock.error.code, -32602);
 
   const bad = await handleJsonRpc(
     { jsonrpc: "2.0", id: 6, method: "prompts/get", params: { name: "does_not_exist" } },
@@ -1052,15 +1090,19 @@ test("cohorra_hl_book_walls strictly allowlists public fields, strips unlisted k
   assert.match(res.content[0].text, /^Hyperliquid standing walls for BTC: 1 wall\(s\) \(verification: live\)/);
 });
 
-test("all 4 MCP prompts remind agents to cite delay_hours and disclose 24h Free-tier delay", async () => {
+test("all 6 MCP prompts remind agents to cite delay_hours and disclose 24h Free-tier delay", async () => {
   const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
   for (const spec of PROMPT_SPECS) {
+    const args =
+      spec.name === "world_shock_stress"
+        ? { shock_asset: "BTC", shock_pct: "-10", coin: "ETH" }
+        : { coin: "BTC" };
     const res = await handleJsonRpc(
       {
         jsonrpc: "2.0",
         id: 50,
         method: "prompts/get",
-        params: { name: spec.name, arguments: { coin: "BTC" } },
+        params: { name: spec.name, arguments: args },
       },
       client,
     );
@@ -1954,6 +1996,10 @@ test("B3: cohorra_range supports timeframe='all' with clean multi-timeframe summ
     cacheEnabled: false,
     checkUpdates: false,
   });
+
+  const oneRes = await callTool(rangeClient, "cohorra_range", { coin: "BTC", timeframe: "1h", target_price: 90050 });
+  assert.equal(oneRes.structuredContent.available, true);
+  assert.deepEqual(oneRes.structuredContent.available_timeframes, ["5m", "15m", "1h", "4h"]);
 
   const allRes = await callTool(rangeClient, "cohorra_range", { coin: "BTC", timeframe: "all", target_price: 90050 });
   assert.equal(requestedUrl, "https://edge.cohorra.com/v1/data/range?coin=BTC&timeframe=all");
