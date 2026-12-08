@@ -67,7 +67,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_cascade",
     description:
-      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC (thinly traded markets such as CASHCAT may return null moves with an explicit reason when recent price history is insufficient). 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -186,7 +186,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_order_cost",
     description:
-      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment (null rungs carry an explicit reason such as order_exceeds_book_depth). Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -285,7 +285,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_options_regime",
     description:
-      "Multi-venue options regime, Black-76 dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, calibrated 24h 80% implied move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Multi-venue options regime, Black-76 dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Calibrated 2-hour joint probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Accepts bare or xyz: symbols (e.g. NVDA or xyz:NVDA, SP500, GOLD, FART). Live across all 58 markets on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
+      "Calibrated 2-hour joint probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FART) and bare or xyz: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live across all 58 markets on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -363,7 +363,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Covered Hyperliquid crypto or HIP-3 symbol (58 markets, bare or xyz: prefix e.g. BTC, ETH, SOL, HYPE, NVDA, xyz:NVDA, GOLD; default BTC; BTC/ETH only on Free).",
+          description: "Covered Hyperliquid crypto or HIP-3 symbol (58 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FART, or bare/xyz: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC/ETH only on Free).",
         },
       },
     },
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "Analytical Multivariate Student-t (df=5) Block Schur-Complement What-If conditioning over 58-asset unconditional 2h paths across Hyperliquid crypto + HIP-3 equities/macro markets (6σ single and joint Mahalanobis clamp; not trained conditional inference; accepts bare or xyz: symbols): shock 1 asset on Builder ($79/mo, ±25%, top-4 contagion) or up to 2–4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($199/mo, -45% to +80%; full 57-asset contagion via GET /v1/data/world/contagion).",
+      "Analytical Multivariate Student-t (df=5) Block Schur-Complement What-If conditioning over 58-asset unconditional 2h paths across Hyperliquid crypto + HIP-3 equities/macro markets (effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a deterministic ramp; not trained conditional inference; xyz: prefix is for HIP-3 markets only, never xyz:BTC): shock 1 asset on Builder ($79/mo, ±25% input limit, top-4 contagion) or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($199/mo, -45% to +80% input limit; full 57-asset contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -1152,6 +1152,7 @@ export async function callTool(client, name, args = {}) {
     if (typeof raw.delayed === "boolean") data.delayed = raw.delayed;
     if (typeof raw.delay_hours === "number" && Number.isFinite(raw.delay_hours)) data.delay_hours = raw.delay_hours;
     if (typeof raw.data_age_s === "number" && Number.isFinite(raw.data_age_s)) data.data_age_s = raw.data_age_s;
+    if (typeof raw.data_stale === "boolean") data.data_stale = raw.data_stale;
     if (typeof raw.preview_scope === "string") data.preview_scope = raw.preview_scope;
     if (raw.field_notes && typeof raw.field_notes === "object") data.field_notes = raw.field_notes;
     if (raw.sample_fixture === true) data.sample_fixture = true;

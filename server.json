@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
   "name": "io.github.Cohorra/cohorra-mcp",
   "description": "17 crypto quant MCP tools: HL liq levels, cascades, 6-DEX funding, options GEX & World 2h What-If.",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "websiteUrl": "https://cohorra.com/data/docs",
   "repository": {
     "url": "https://github.com/Cohorra/cohorra-mcp",
@@ -12,14 +12,14 @@
     {
       "registryType": "npm",
       "identifier": "@cohorra/mcp",
-      "version": "0.3.9",
+      "version": "0.3.10",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "COHORRA_API_KEY",
-          "description": "Optional API key from https://suite.cohorra.com/data/keys (omit for keyless 24h-delayed Free tier + live scorecard; Builder/Scale for live data: updated every 3-10 min for live models/book/DEX/CEX, hourly funding forecasts, nightly hourly chain levels)",
+          "description": "Optional API key from https://suite.cohorra.com/data/keys (omit for keyless 24h-delayed Free tier + live scorecard; Builder/Scale for live data: updated every 3-10 min for live models/book/DEX/CEX, hourly funding forecasts, daily batch hourly chain levels)",
           "isRequired": false,
           "isSecret": true
         }

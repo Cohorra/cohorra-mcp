@@ -17,6 +17,8 @@ export class CohorraApiError extends Error {
       required = null,
       upgradeUrl = null,
       coveredCoins = null,
+      coveredCoinsCount = null,
+      coveredCoinsTruncated = false,
       previewCoins = null,
     } = {},
   ) {
@@ -29,6 +31,8 @@ export class CohorraApiError extends Error {
     if (required) this.required = required;
     if (upgradeUrl) this.upgradeUrl = upgradeUrl;
     if (Array.isArray(coveredCoins)) this.coveredCoins = coveredCoins;
+    if (typeof coveredCoinsCount === "number" && Number.isFinite(coveredCoinsCount)) this.coveredCoinsCount = coveredCoinsCount;
+    if (coveredCoinsTruncated === true) this.coveredCoinsTruncated = true;
     if (Array.isArray(previewCoins)) this.previewCoins = previewCoins;
   }
 }
@@ -249,6 +253,12 @@ export class CohorraClient {
         if (Array.isArray(body.covered_coins)) {
           const coins = body.covered_coins.filter((c) => typeof c === "string");
           if (coins.length > 0) err.coveredCoins = coins;
+        }
+        if (typeof body.covered_coins_count === "number" && Number.isFinite(body.covered_coins_count)) {
+          err.coveredCoinsCount = body.covered_coins_count;
+        }
+        if (body.covered_coins_truncated === true) {
+          err.coveredCoinsTruncated = true;
         }
         if (Array.isArray(body.preview_coins)) {
           const coins = body.preview_coins.filter((c) => typeof c === "string");

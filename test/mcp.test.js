@@ -2080,3 +2080,52 @@ test("normalizeRange preserves server note on empty/withheld timeframes and inst
   assert.equal(emptySingle.note, "No active forecast horizons on timeframe '4h' right now; active timeframes for ETH: 5m, 15m, 1h.");
   assert.match(SERVER_INSTRUCTIONS, /returns the 24h-delayed BTC & ETH preview subset/);
 });
+
+test("v0.3.10: compact SERVER_INSTRUCTIONS (<=1850 chars), null map_usd on withheld cascade moves, skill_scope & horizon_min passthrough", () => {
+  assert.ok(
+    SERVER_INSTRUCTIONS.length <= 1850,
+    `SERVER_INSTRUCTIONS too long (${SERVER_INSTRUCTIONS.length} > 1850)`,
+  );
+  assert.match(SERVER_INSTRUCTIONS, /never xyz:BTC/);
+  assert.match(SERVER_INSTRUCTIONS, /omit data_stale/);
+
+  const withheldCascade = normalizeCascade(
+    {
+      coin: "CASHCAT",
+      horizon_min: 30,
+      moves: [{ move_pct: -1, side: "longs", middle_usd: null, p10_usd: null, p90_usd: null, map_usd: 0, reason: "not enough recent prices" }],
+    },
+    { coin: "CASHCAT" },
+  );
+  assert.equal(withheldCascade.moves[0].map_usd, null);
+  assert.equal(withheldCascade.moves[0].map_only_usd, null);
+  assert.equal(withheldCascade.moves[0].reason, "not enough recent prices");
+
+  const ff = normalizeFundingForecast(
+    {
+      coin: "HYPE",
+      issued_at: "2026-12-08T18:00:00Z",
+      skill_scope: "all_covered_coins",
+      venues: [{ venue: "hyperliquid", interval_h: 1, horizons: [{ k: 3, q25: 0.5, q50: 1.0, q75: 1.5, p_flip: 0.1 }] }],
+      skill: { "hyperliquid/3": { skill: 0.13, brier_skill: 0.4 } },
+    },
+    { coin: "HYPE", venue: "hyperliquid" },
+  );
+  assert.equal(ff.skill_scope, "all_covered_coins");
+
+  const rng = normalizeRange(
+    {
+      coin: "BTC",
+      as_of: "2026-12-08T18:00:00Z",
+      by_timeframe: {
+        "1h": {
+          price: 60000,
+          horizons_min: [60],
+          bands: { q10: [59000], q25: [59500], q50: [60000], q75: [60500], q90: [61000] },
+        },
+      },
+    },
+    { coin: "BTC", timeframe: "1h", targetPrice: 60250 },
+  );
+  assert.equal(rng.fan[0].target_odds.horizon_min, 60);
+});

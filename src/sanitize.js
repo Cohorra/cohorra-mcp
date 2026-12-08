@@ -256,16 +256,19 @@ export function normalizeCascade(raw, { coin }) {
           validatedSet !== null && movePct !== null
             ? validatedSet.has(movePct) || validatedSet.has(Math.abs(movePct))
             : null;
-        const mapUsd = isFiniteNum(m.map_usd ?? m.map_only_usd) ? Math.round(m.map_usd ?? m.map_only_usd) : null;
+        const middleUsd = isFiniteNum(m.middle_usd) ? Math.round(m.middle_usd) : null;
+        const reason = typeof m.reason === "string" ? m.reason : null;
+        const rawMapUsd = isFiniteNum(m.map_usd ?? m.map_only_usd) ? Math.round(m.map_usd ?? m.map_only_usd) : null;
+        const mapUsd = middleUsd === null && reason !== null && rawMapUsd === 0 ? null : rawMapUsd;
         return {
           move_pct: movePct,
           side: m.side === "longs" || m.side === "shorts" ? m.side : null,
-          middle_usd: isFiniteNum(m.middle_usd) ? Math.round(m.middle_usd) : null,
+          middle_usd: middleUsd,
           p10_usd: isFiniteNum(m.p10_usd) ? Math.round(m.p10_usd) : null,
           p90_usd: isFiniteNum(m.p90_usd) ? Math.round(m.p90_usd) : null,
           map_usd: mapUsd,
           map_only_usd: mapUsd,
-          reason: typeof m.reason === "string" ? m.reason : null,
+          reason,
           ...(isValidated !== null ? { validated: isValidated } : {}),
         };
       })
@@ -369,7 +372,8 @@ function normalizeRangeTimeframeDoc(tfDoc, { clean, targetPrice = null, fallback
         : null,
     };
     if (isFiniteNum(targetPrice)) {
-      entry.target_odds = priceChanceFromQuantiles(targetPrice, [q10, q25, q50, q75, q90]);
+      const odds = priceChanceFromQuantiles(targetPrice, [q10, q25, q50, q75, q90]);
+      entry.target_odds = odds ? { horizon_min: hMin, ...odds } : null;
     }
     return entry;
   });
@@ -522,8 +526,10 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
       ...(!suppressSpreads && clean.last_settled_spreads ? { last_settled_spreads: clean.last_settled_spreads } : {}),
       ...(!suppressSpreads && clean.forecast_spreads_8h ? { forecast_spreads_8h: clean.forecast_spreads_8h } : {}),
       ...(!suppressSpreads && clean.carry_persistence_24h ? { carry_persistence_24h: clean.carry_persistence_24h } : {}),
+      ...(typeof clean.skill_scope === "string" ? { skill_scope: clean.skill_scope } : {}),
       ...(clean.skill ? { skill: clean.skill } : {}),
-      ...(clean.field_notes && typeof clean.field_notes === "object" ? { field_notes: clean.field_notes } : {}),
+      ...(typeof clean.skill_scope === "string" ? { skill_scope: clean.skill_scope } : {}),
+    ...(clean.field_notes && typeof clean.field_notes === "object" ? { field_notes: clean.field_notes } : {}),
     };
   }
   const venues = Array.isArray(clean.venues) ? clean.venues : [];
@@ -577,6 +583,7 @@ export function normalizeFundingForecast(raw, { coin, venue = "hyperliquid", inc
     age_s: isFiniteNum(clean.age_s) ? clean.age_s : null,
     stale: typeof clean.stale === "boolean" ? clean.stale : null,
     ...(typeof clean.stale_words === "string" || clean.stale_words === null ? { stale_words: clean.stale_words } : {}),
+    ...(typeof clean.skill_scope === "string" ? { skill_scope: clean.skill_scope } : {}),
     ...(clean.field_notes && typeof clean.field_notes === "object" ? { field_notes: clean.field_notes } : {}),
     horizons,
   };
