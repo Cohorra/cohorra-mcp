@@ -414,6 +414,7 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
         available: false,
         available_timeframes: [],
         as_of: typeof clean.as_of === "string" ? clean.as_of : null,
+        ...(typeof clean.note === "string" ? { note: clean.note } : {}),
         reason: `No Range forecast available for ${coin} on any timeframe.`,
       };
     }
@@ -434,6 +435,7 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
       available_timeframes: tfKeys,
       as_of: typeof clean.as_of === "string" ? clean.as_of : normalizedByTf[tfKeys[0]]?.as_of ?? null,
       ...(typeof clean.anchor_note === "string" ? { anchor_note: clean.anchor_note } : {}),
+      ...(typeof clean.note === "string" ? { note: clean.note } : {}),
       price: refPrice,
       by_timeframe: normalizedByTf,
     };
@@ -459,6 +461,7 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
       available: false,
       available_timeframes: reportedTimeframes,
       as_of: typeof clean.as_of === "string" ? clean.as_of : null,
+      ...(typeof clean.note === "string" ? { note: clean.note } : {}),
       reason: `No Range forecast available for ${coin} on ${timeframe}.`,
     };
   }
@@ -472,6 +475,7 @@ export function normalizeRange(raw, { coin, timeframe, targetPrice = null }) {
     available_timeframes: reportedTimeframes,
     as_of: typeof clean.as_of === "string" ? clean.as_of : tfDoc.issued_at ?? null,
     ...(typeof clean.anchor_note === "string" ? { anchor_note: clean.anchor_note } : {}),
+    ...(typeof clean.note === "string" ? { note: clean.note } : {}),
     t0: normalized.t0,
     price: normalized.price,
     fan: normalized.fan,

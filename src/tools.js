@@ -230,7 +230,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_dex_funding",
     description:
-      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 900+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH single-coin preview on Free (pass coin='BTC' or 'ETH' on Free); live on Builder/Scale.",
+      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 900+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -238,7 +238,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional canonical base symbol (e.g. BTC, ETH, SOL, HYPE, PEPE). Required as BTC or ETH on Free/keyless; omit on Builder/Scale for full matrix or spreads scan.",
+          description: "Optional canonical base symbol (e.g. BTC, ETH, SOL, HYPE, PEPE). Omit for full matrix or spreads scan on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
         venue: {
           type: "string",
@@ -269,7 +269,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_cex_context",
     description:
-      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless and Builder (pass coin='BTC' or 'ETH' on Free/Builder); live (updated every 3-10 min) on Scale ($199/mo).",
+      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless and Builder (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on Scale ($199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -277,7 +277,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC). Omit for all 14 on Scale; must pass BTC or ETH on Free/Builder.",
+          description: "Optional coin filter from 14 covered coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC). Omit for all 14 on Scale, or for the 24h-delayed BTC/ETH preview subset on Free/Builder.",
         },
       },
     },
@@ -285,7 +285,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_options_regime",
     description:
-      "Multi-venue options regime, Black-76 dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, calibrated 24h 80% implied move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (pass coin='BTC' or 'ETH' on Free).",
+      "Multi-venue options regime, Black-76 dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, calibrated 24h 80% implied move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -293,7 +293,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from BTC, ETH, SOL, XRP, DOGE. Omit for all 5 on Builder/Scale; must pass BTC or ETH on Free/keyless.",
+          description: "Optional coin filter from BTC, ETH, SOL, XRP, DOGE. Omit for all 5 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -301,7 +301,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_flow_regime",
     description:
-      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC): 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (pass coin='BTC' or 'ETH' on Free).",
+      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC): 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -309,7 +309,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale; must pass BTC or ETH on Free/keyless.",
+          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -317,7 +317,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_fill_forecast",
     description:
-      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (pass coin='BTC' or 'ETH' on Free).",
+      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -325,7 +325,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale; must pass BTC or ETH on Free/keyless.",
+          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
         side: {
           type: "string",
@@ -338,7 +338,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_regime_state",
     description:
-      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC; regimes: calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (pass coin='BTC' or 'ETH' on Free).",
+      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC; regimes: calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on Builder ($79/mo) & Scale ($199/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -346,7 +346,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 + market_summary on Builder/Scale; must pass BTC or ETH on Free/keyless.",
+          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 + market_summary on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
