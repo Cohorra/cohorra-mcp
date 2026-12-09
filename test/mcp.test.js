@@ -1142,9 +1142,12 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     }
   }
   const readme = fs.readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
-  assert.match(readme, /Builder\s*\(`\$79\/mo`, personal non-commercial license\)/i);
-  assert.match(readme, /Scale\s*\(`\$199\/mo`, commercial license\)/i);
+  assert.match(readme, /Builder\s*\(`\$49\/mo` Founding Launch, list `\$79\/mo`, personal non-commercial license\)/i);
+  assert.match(readme, /Scale\s*\(`\$129\/mo` Founding Launch, list `\$199\/mo`, commercial internal license\)/i);
   assert.doesNotMatch(readme, /Builder\s*\([^)]*(?<!non-)commercial/i);
+  assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys\?intent=pass_7d/);
+  assert.match(readme, /https:\/\/cohorra\.com\/data#playground/);
+  assert.match(readme, /https:\/\/cohorra\.com\/data#enterprise/);
 
   // Zero misleading <60s freshness claims or internal wallet_track_record leaks across shipped files.
   const serverJson = fs.readFileSync(path.join(PKG_ROOT, "server.json"), "utf8");

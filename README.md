@@ -10,8 +10,8 @@ Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installe
 npx -y @cohorra/mcp@latest init
 ```
 
-- Press **Enter** for keyless Free access (`30/min keyless`, `60/min Free key`) — includes **24h-delayed whole-chain levels & positioning** (360+ main & HIP-3 perps), a **24h-delayed `BTC` & `ETH` preview** across the 13 forecast, options, execution, regime, World 2h fan, and cross-venue tools (omitting `coin` on optional-`coin` endpoints returns the `BTC`/`ETH` preview subset), and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://suite.cohorra.com/data/keys for live **Builder (`$79/mo`, personal non-commercial license)** or **Scale (`$199/mo`, commercial license)** coverage (updated every 3–10 min for live models/book/DEX/CEX, 5m for World 2h, 10m for `cohorra_hl_order_cost`, 30m for `cohorra_scorecard` & `cohorra_hl_wallet_groups`, hourly for funding forecasts, and daily batch (morning + midday ET refresh) for hourly chain levels).
-- Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
+- Press **Enter** for keyless Free access (`$0`, `30/min keyless`, `60/min Free key`) — includes **24h-delayed whole-chain levels & positioning** (360+ main & HIP-3 perps), a **24h-delayed `BTC` & `ETH` preview** across the 13 forecast, options, execution, regime, World 2h fan, and cross-venue tools (omitting `coin` on optional-`coin` endpoints returns the `BTC`/`ETH` preview subset), and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://suite.cohorra.com/data/keys for live **7-Day Live Pass (`$19` once)**, **Builder (`$49/mo` Founding Launch, list `$79/mo`, personal non-commercial license)**, or **Scale (`$129/mo` Founding Launch, list `$199/mo`, commercial internal license)** coverage (updated every 3–10 min for live models/book/DEX/CEX, 5m for World 2h, 10m for `cohorra_hl_order_cost`, 30m for `cohorra_scorecard` & `cohorra_hl_wallet_groups`, hourly for funding forecasts, and daily batch (morning + midday ET refresh) for hourly chain levels).
+- Live Interactive API Playground: https://cohorra.com/data#playground · Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
 - Auto-detects and configures **Claude Desktop** (`npx -y @cohorra/mcp@latest` so restarts auto-update to new releases), **Claude Code**, **Cursor**, **`omp`**, and **Codex** (direct hosted HTTP MCP for instant updates), backing up every modified file first and setting `0600` permissions on Unix.
 - Runs a live connection check right after writing config.
 
@@ -20,11 +20,11 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 ## Remote MCP (Zero Local Install)
 
 - **Endpoint:** `POST https://edge.cohorra.com/v1/data/mcp`
-- **Auth (optional for keyless 24h-delayed Free + live scorecard):** `Authorization: Bearer ck_live_...` for live Builder and Scale endpoints.
+- **Auth (optional for keyless 24h-delayed Free + live scorecard):** `Authorization: Bearer ck_live_...` for live 7-Day Live Pass, Builder, and Scale endpoints.
 
 ## Tools (17) & Built-in Prompts (6)
 
-| Tool | Coverage | Free / Keyless | Builder (`$79`) | Scale (`$199`) | Description |
+| Tool | Coverage | Free / Keyless (`$0`) | Builder (`$49` Founding / `$79` list) | Scale (`$129` Founding / `$199` list) | Description |
 |---|---|---|---|---|---|
 | `cohorra_world_fan` | 58 HL crypto + HIP-3 equities/macro markets (bare or `xyz:` symbols) | 24h delayed (`BTC`/`ETH`) | Live (5m) | Live (5m) | Calibrated 2h joint probability fan (`q10`–`q90` in 5m steps, predicted 5m vol, ±2σ tail odds) |
 | `cohorra_world_what_if` | 58 HL crypto + HIP-3 equities/macro markets (bare or `xyz:` symbols) | Builder+ | Live (1 shock, ±25%, top-4 contagion) | Live (2–4 shocks, -45%/+80%, top-12 contagion, portfolio VaR/CVaR, sector summary; full 57-asset contagion via `/v1/data/world/contagion`) | Analytical MVT-t (`df=5`) Block Schur-Complement stress test over unconditional 2h paths (6σ single & joint Mahalanobis clamp) |
@@ -52,7 +52,16 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 
 **Rate Limits & Free Preview Scope:** `30/min keyless`, `60/min Free key`, `120/min Builder`, `600/min Scale`. Keyless and Free-key access covers 16 of 17 tools (`cohorra_world_what_if` requires Builder+); omitting `coin` on optional-`coin` preview endpoints on Free/keyless (and Builder for `cohorra_cex_context`) returns the 24h-delayed `BTC` & `ETH` preview subset, while requesting a paid altcoin returns `403 plan`. Newly added or restarted feeds return `503 warming_delayed_preview` until 24h of delayed-preview snapshot history has accumulated.
 
-**Data License:** **Builder (`$79/mo`)** is licensed for **personal, non-commercial use only**; **Scale (`$199/mo`)** includes a **commercial license**. Full plan details at https://cohorra.com/data and API terms at https://cohorra.com/legal/terms.
+## Pricing & Licensing
+
+- **Free / Keyless (`$0`):** `30/min keyless`, `60/min Free key` — 24h-delayed whole-chain levels & positioning (360+ perps), 24h-delayed `BTC` & `ETH` previews across 13 tools, and live public `cohorra_scorecard`. Test live responses in the browser via the **Live Interactive API Playground** at https://cohorra.com/data#playground.
+- **7-Day Live Pass (`$19` once):** Full live Builder access for 7 days (`120/min`), no auto-renewal, with the full `$19` credited toward Builder or Scale within 7 days — start at https://suite.cohorra.com/data/keys?intent=pass_7d.
+- **Builder (`$49/mo` Founding Launch rate; list `$79/mo`):** First 25 seats, locked for life while active; `120/min`; **personal, non-commercial license only**.
+- **Scale (`$129/mo` Founding Launch rate; list `$199/mo`):** First 15 seats, locked for life while active; `600/min`; **commercial internal license**; `Series v1` Parquet archive included on yearly plans or after the 2nd monthly billing cycle.
+- **Parquet Archive Packs:** `Series v1` (`$149` once, or `$99` checkout add-on) and `Full v1` (`$499` once, includes 30 days of live Builder API).
+- **Enterprise / Commercial Weights:** Custom feeds and commercial weight licensing from `$750/mo` via https://cohorra.com/data#enterprise or `sales@cohorra.com`.
+
+Full plan details at https://cohorra.com/data and API terms at https://cohorra.com/legal/terms.
 
 ## Configuration
 
