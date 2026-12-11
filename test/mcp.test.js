@@ -2132,3 +2132,23 @@ test("v0.3.10: compact SERVER_INSTRUCTIONS (<=1850 chars), null map_usd on withh
   );
   assert.equal(rng.fan[0].target_odds.horizon_min, 60);
 });
+
+test("pricing strings in SERVER_INSTRUCTIONS and TOOL_SPECS match Founding Launch rates and 7-Day Pass", () => {
+  assert.match(SERVER_INSTRUCTIONS, /7-Day Pass \(\$19\)/);
+  assert.match(SERVER_INSTRUCTIONS, /Builder \(\$49\/mo Founding, \$79 list/);
+  assert.match(SERVER_INSTRUCTIONS, /Scale \(\$129\/mo Founding, \$199 list/);
+  assert.doesNotMatch(SERVER_INSTRUCTIONS, /Builder \(\$79\/mo/);
+  assert.doesNotMatch(SERVER_INSTRUCTIONS, /Scale \(\$199\/mo/);
+  for (const spec of TOOL_SPECS) {
+    assert.doesNotMatch(
+      spec.description,
+      /Builder \(\$79\/mo/,
+      `${spec.name} still lists stale Builder ($79/mo) without Founding rate`,
+    );
+    assert.doesNotMatch(
+      spec.description,
+      /Scale \(\$199\/mo/,
+      `${spec.name} still lists stale Scale ($199/mo) without Founding rate`,
+    );
+  }
+});
