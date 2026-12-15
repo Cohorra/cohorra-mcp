@@ -1,23 +1,52 @@
 {
-  "schema": "world-hedge/1",
   "access": "scale",
   "product": "cohorra_world_hedge",
   "as_of": "2026-12-02T12:40:00Z",
   "origin_ts_s": 1796215200,
   "origin_ts_utc": "2026-12-02T12:40:00Z",
-  "cost_tier": "taker_real",
+  "portfolio": { "SOL": 0.6, "xyz:NVDA": 0.4 },
+  "hedge_instruments": ["BTC", "xyz:SP500"],
   "ema_w": 0.5,
+  "damping_applied": false,
+  "cost_tier": "taker_real",
   "hedge_weights": {
     "BTC": -0.42,
     "xyz:SP500": -0.28
   },
-  "gross_hedge_weight": 0.7,
-  "estimated_cost_bp": 4.8,
+  "raw_hedge_weights": {
+    "BTC": -0.42,
+    "xyz:SP500": -0.28
+  },
+  "prev_hedge_weights": {},
+  "exited_hedge_weights": {},
+  "delta_weights": {
+    "BTC": -0.42,
+    "xyz:SP500": -0.28
+  },
+  "expected_turnover": 0.7,
+  "exit_turnover": 0.0,
+  "gross_hedge_leverage": 0.7,
+  "estimated_fee_drag_bp": {
+    "active_tier": "taker_real",
+    "active_bp": 4.8,
+    "maker_low_bp": 1.6,
+    "taker_real_bp": 4.8,
+    "stress_10bp_bp": 7.0,
+    "per_instrument_one_way_bp": { "BTC": 5.5, "xyz:SP500": 8.9 }
+  },
+  "unhedged": {
+    "vol_pct": 1.95,
+    "var95_pct": -3.15,
+    "es95_pct": -4.28
+  },
+  "hedged": {
+    "vol_pct": 1.04,
+    "var95_pct": -1.72,
+    "es95_pct": -2.35,
+    "es95_post_cost_pct": -2.4
+  },
   "vol_reduction_pct": 46.5,
-  "var_95_before_pct": -3.15,
-  "var_95_after_pct": -1.72,
-  "es_95_before_pct": -4.28,
-  "es_95_after_pct": -2.35,
+  "es95_reduction_pct": 45.1,
   "state": "fixture",
   "sample_fixture": true,
   "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." }

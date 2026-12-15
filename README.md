@@ -22,12 +22,15 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 - **Endpoint:** `POST https://edge.cohorra.com/v1/data/mcp`
 - **Auth (optional for keyless 24h-delayed Free + live scorecard):** `Authorization: Bearer ck_live_...` for live 7-Day Live Pass, Builder, and Scale endpoints.
 
-## Tools (17) & Built-in Prompts (6)
+## Tools (20) & Built-in Prompts (6)
 
 | Tool | Coverage | Free / Keyless (`$0`) | Builder (`$49` Founding / `$79` list) | Scale (`$129` Founding / `$199` list) | Description |
 |---|---|---|---|---|---|
 | `cohorra_world_fan` | 58 HL crypto + HIP-3 equities/macro markets (bare or `xyz:` symbols) | 24h delayed (`BTC`/`ETH`) | Live (5m) | Live (5m) | Calibrated 2h joint probability fan (`q10`–`q90` in 5m steps, predicted 5m vol, ±2σ tail odds) |
 | `cohorra_world_what_if` | 58 HL crypto + HIP-3 equities/macro markets (bare or `xyz:` symbols) | Builder+ | Live (1 shock, ±25%, top-4 contagion) | Live (2–4 shocks, -45%/+80%, top-12 contagion, portfolio VaR/CVaR, sector summary; full 57-asset contagion via `/v1/data/world/contagion`) | Analytical MVT-t (`df=5`) Block Schur-Complement stress test over unconditional 2h paths (6σ single & joint Mahalanobis clamp) |
+| `cohorra_world_brief` | 58 HL crypto + HIP-3 equities/macro markets | Builder+ | Live (5m) | Live (5m) | Deterministic 2h Risk Brief: Shapley variance drivers, 20-metric Historical Stress Twins, correlation regime & Conviction Radar |
+| `cohorra_world_xray` | 58 HL crypto + HIP-3 equities/macro markets | Scale | Scale | Live (5m) | Portfolio Diversification X-Ray: Meucci ENB, Choueifaty DR, Market Absorption Ratio, Acerbi-Tasche VaR95/ES95 & top diversifiers |
+| `cohorra_world_hedge` | 58 HL crypto + HIP-3 equities/macro markets | Scale | Scale | Live (5m) | Minimum-variance & EMA turnover-damped cross-asset hedge solver with fee/spread drag and pre/post-cost 2h vol, VaR95 & ES95 reduction |
 | `cohorra_scorecard` | 5 graded live models + experimental `hl_wallet_groups` | Live (30m) | Live (30m) | Live (30m) | Rolling verification scorecard across 5 graded live models (`hl_cascade`, `range`, `hl_book_walls`, `hl_funding_forecast`, `hl_order_cost`; `hl_wallet_groups` listed as experimental, not graded) & automatic circuit-breaker status |
 | `cohorra_hl_levels` | 360+ main & HIP-3 perps | 24h delayed | Nightly (~5:30 AM ET, 24h) | Nightly (~5:30 AM ET, 96h) | Whole-chain HL liquidation levels (`>=5` wallet floor) |
 | `cohorra_hl_positioning` | 360+ main & HIP-3 perps | 24h delayed | Nightly (~5:30 AM ET, 24h) | Nightly (~5:30 AM ET, 96h) | Aggregated HL market-wide positioning & crowding |
@@ -50,7 +53,7 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 
 **Refresh Cadence:** Updated every 3–10 min for live models/book/DEX/CEX (`5m` for World 2h, `10m` for `cohorra_hl_order_cost`); every 30m for `cohorra_scorecard` and `cohorra_hl_wallet_groups`; hourly for funding forecasts; daily batch (morning + midday ET refresh) for hourly chain levels (`cohorra_hl_levels` / `cohorra_hl_positioning`). Builder also receives 24h-delayed `BTC`/`ETH` previews on Scale-only endpoints (`cohorra_cex_context` and multi-venue/spreads on `cohorra_funding_forecast`). Always inspect `as_of` and `delay_hours`.
 
-**Rate Limits & Free Preview Scope:** `30/min keyless`, `60/min Free key`, `120/min Builder`, `600/min Scale`. Keyless and Free-key access covers 16 of 17 tools (`cohorra_world_what_if` requires Builder+); omitting `coin` on optional-`coin` preview endpoints on Free/keyless (and Builder for `cohorra_cex_context`) returns the 24h-delayed `BTC` & `ETH` preview subset, while requesting a paid altcoin returns `403 plan`. Newly added or restarted feeds return `503 warming_delayed_preview` until 24h of delayed-preview snapshot history has accumulated.
+**Rate Limits & Free Preview Scope:** `30/min keyless`, `60/min Free key`, `120/min Builder`, `600/min Scale`. Keyless and Free-key access covers 16 of 20 tools (`cohorra_world_what_if` & `cohorra_world_brief` require Builder+; `cohorra_world_xray` & `cohorra_world_hedge` require Scale); omitting `coin` on optional-`coin` preview endpoints on Free/keyless (and Builder for `cohorra_cex_context`) returns the 24h-delayed `BTC` & `ETH` preview subset, while requesting a paid altcoin returns `403 plan`. Newly added or restarted feeds return `503 warming_delayed_preview` until 24h of delayed-preview snapshot history has accumulated.
 
 ## Pricing & Licensing
 

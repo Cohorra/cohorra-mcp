@@ -17,15 +17,15 @@ export const PROTOCOL_VERSION = "2025-03-26";
 export const MAX_STDIO_LINE_BYTES = 256 * 1024;
 
 export const SERVER_INSTRUCTIONS =
-  "Cohorra Data API serves 17 read-only tools and 6 prompts across Hyperliquid chain state (>=5 wallets, zero addresses), calibrated microstructure/regime/58-asset World 2h models, 6-DEX funding, multi-venue options/ETF flows, US macro catalysts, and CEX consensus. " +
-  "Workflow: (1) Call cohorra_scorecard once/session (5 graded live models; hl_wallet_groups experimental). " +
-  "(2) Run only 2-4 needed tools in parallel (not all 17 on turn 1; Free: 30 req/min IP, 60 req/min Free key). " +
+  "Cohorra Data API serves 20 read-only tools and 6 prompts across Hyperliquid chain state (>=5 wallets, zero addresses), calibrated microstructure/regime/58-asset World 2h models & analytics, 6-DEX funding, multi-venue options/ETF flows, US macro catalysts, and CEX consensus. " +
+  "Workflow: (1) Call cohorra_scorecard once/session (6 graded live models incl. world_2h; hl_wallet_groups experimental). " +
+  "(2) Run only 2-4 needed tools in parallel (not all 20 on turn 1; Free: 30 req/min IP, 60 req/min Free key). " +
   "(3) Keep hours=1 on levels/positioning unless history needed; set limit on hl_wallet_groups. " +
-  "(4) Markets: world_fan/what_if 58 HL+HIP-3 (5m; xyz: prefix is HIP-3 only, never xyz:BTC; 6σ clamp); levels/positioning 360+; dex_funding 6 DEXs (900+ coins); options_regime 5 (BTC/ETH/SOL/XRP/DOGE); regime_state/hl_flow_regime/hl_fill_forecast 14 (incl. AVAX, SUI); cascade/cex_context 14 (incl. CASHCAT, LIT); funding_forecast 13 (hourly); book_walls/order_cost 10 (no HIP-3); range 33 (9 crypto + 24 xyz:*; use timeframe='all', empty fan on 200 is intentional withholding); wallet_groups ~240+. " +
+  "(4) Markets: world_fan/what_if/brief/xray/hedge 58 HL+HIP-3 (5m; xyz: HIP-3 only, never xyz:BTC; 6σ clamp); levels/positioning 360+; dex_funding 6 DEXs (900+ coins); options_regime 5 (BTC/ETH/SOL/XRP/DOGE); regime_state/hl_flow_regime/hl_fill_forecast 14 (incl. AVAX, SUI); cascade/cex_context 14 (incl. CASHCAT, LIT); funding_forecast 13 (hourly); book_walls/order_cost 10 (no HIP-3); range 33 (9 crypto + 24 xyz:*; timeframe='all', empty fan on 200 is withholding); wallet_groups ~240+. " +
   "(5) Cadence & tiers: Live 3-10m (5m World 2h, 10m order cost, 30m scorecard/wallet groups), hourly funding_forecast, daily batch (AM+midday ET) levels/positioning. " +
   "Free/keyless serves live scorecard + 24h-delayed BTC & ETH previews (omitting coin returns the 24h-delayed BTC & ETH preview subset; delayed responses omit data_stale and fail closed >72h). " +
-  "7-Day Pass ($19) & Builder ($49/mo Founding, $79 list; 120/m) unlock live HL/DEX/options/regime/World fans & 1-shock What-If + 24h BTC/ETH previews on Scale tools (cex_context, multi-venue funding_forecast). " +
-  "Scale ($129/mo Founding, $199 list; 600/m) unlocks live CEX consensus, multi-venue spreads, 2-4 shock What-If + VaR/CVaR, & /v1/data/world/contagion. Cite as_of & delay_hours.";
+  "7-Day Pass ($19) & Builder ($49/mo Founding, $79 list; 120/m) unlock live HL/DEX/options/regime/World fans, Brief & 1-shock What-If + 24h BTC/ETH previews on Scale tools. " +
+  "Scale ($129/mo Founding, $199 list; 600/m) unlocks live CEX consensus, multi-venue spreads, 2-4 shock What-If + VaR/CVaR, X-Ray, Hedge & /v1/data/world/contagion. Cite as_of & delay_hours.";
 
 export async function handleJsonRpc(msg, client) {
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {

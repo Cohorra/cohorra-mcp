@@ -1,5 +1,5 @@
 {
-  "schema": "world-risk-brief/1",
+  "schema": "cohorra.world_analytics/5",
   "access": "builder",
   "product": "cohorra_world_brief",
   "as_of": "2026-12-02T12:40:00Z",
@@ -18,17 +18,31 @@
   },
   "hallucination_check_passed": true,
   "risk_drivers": {
-    "macro_equities_pct": 31.0,
-    "crypto_wide_pct": 52.0,
-    "asset_specific_pct": 17.0
+    "shares": {
+      "macro_equities": 0.31,
+      "crypto_wide": 0.52,
+      "asset_specific": 0.17
+    },
+    "attribution": {
+      "macro_equities_pct": 31.0,
+      "crypto_wide_pct": 52.0,
+      "asset_specific_pct": 17.0
+    }
   },
-  "conviction": null,
-  "stress_twins": [
-    { "archetype": "orderly_expansion", "distance": 0.24 }
-  ],
+  "conviction": {
+    "status": "unavailable"
+  },
+  "stress_twins": {
+    "fingerprint_dim": 20,
+    "top_twins": [
+      { "archetype": "orderly_expansion", "distance": 0.24 }
+    ]
+  },
   "corr_regime": {
-    "state": "orderly",
-    "mean_abs_corr": 0.42
+    "avg_corr_calm": 0.38,
+    "avg_corr_stress": 0.56,
+    "corr_tail_asymmetry": 0.18,
+    "crypto_equity_corr": 0.31
   },
   "state": "fixture",
   "sample_fixture": true,

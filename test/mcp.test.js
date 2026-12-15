@@ -246,8 +246,8 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
     top_diversifiers: 2,
   });
   assert.equal(wxray.structuredContent.product, "cohorra_world_xray");
-  assert.equal(wxray.structuredContent.effective_number_of_bets, 1.68);
-  assert.match(wxray.content[0].text, /World 2h Portfolio X-Ray: ENB 1\.68/);
+  assert.equal(wxray.structuredContent.enb, 1.68);
+  assert.match(wxray.content[0].text, /World 2h Portfolio X-Ray: ENB 1\.68, DR 1\.24, 2h VaR95 -2\.14%, ES95 -2\.92%/);
 
   const whedge = await callTool(client, "cohorra_world_hedge", {
     portfolio: { SOL: 0.6, "xyz:NVDA": 0.4 },
@@ -257,7 +257,7 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   });
   assert.equal(whedge.structuredContent.product, "cohorra_world_hedge");
   assert.equal(whedge.structuredContent.vol_reduction_pct, 46.5);
-  assert.match(whedge.content[0].text, /World 2h Hedge \(taker_real\):/);
+  assert.match(whedge.content[0].text, /World 2h Hedge \(taker_real\): BTC -0\.42, xyz:SP500 -0\.28 \| vol reduction 46\.5%, est cost 4\.8 bp/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -470,8 +470,8 @@ test("all 20 tools expose readOnly/idempotent annotations, lean hours=1 defaults
 
   const init = await handleJsonRpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, client);
   assert.deepEqual(init.result.capabilities.prompts, { listChanged: false });
-  assert.match(init.result.instructions, /5 graded live models/);
-  assert.doesNotMatch(init.result.instructions, /6 graded models/);
+  assert.match(init.result.instructions, /6 graded live models incl\. world_2h/);
+  assert.match(init.result.instructions, /20 read-only tools/);
   assert.match(init.result.instructions, /timeframe='all'/);
   assert.match(init.result.instructions, /CASHCAT/);
   assert.match(init.result.instructions, /SUI/);
@@ -2190,12 +2190,12 @@ test("World brief, xray, and hedge tools route GET/POST payloads and validate ar
       });
     }
     if (url.includes("/v1/data/world/xray")) {
-      return new Response(JSON.stringify({ product: "cohorra_world_xray", effective_number_of_bets: 2.1, diversification_ratio: 1.3, var_95_pct: -1.8, es_95_pct: -2.4 }), {
+      return new Response(JSON.stringify({ product: "cohorra_world_xray", enb: 2.1, diversification_ratio: 1.3, var95_pct: -1.8, es95_pct: -2.4 }), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
     }
-    return new Response(JSON.stringify({ product: "cohorra_world_hedge", cost_tier: "maker_low", hedge_weights: { BTC: -0.5 }, vol_reduction_pct: 42, estimated_cost_bp: 2.1 }), {
+    return new Response(JSON.stringify({ product: "cohorra_world_hedge", cost_tier: "maker_low", hedge_weights: { BTC: -0.5 }, vol_reduction_pct: 42, estimated_fee_drag_bp: { active_tier: "maker_low", active_bp: 2.1 } }), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
@@ -2217,7 +2217,8 @@ test("World brief, xray, and hedge tools route GET/POST payloads and validate ar
     portfolio: { BTC: 0.6, ETH: 0.4 },
     top_diversifiers: 4,
   });
-  assert.equal(xray.structuredContent.effective_number_of_bets, 2.1);
+  assert.equal(xray.structuredContent.enb, 2.1);
+  assert.match(xray.content[0].text, /ENB 2\.10, DR 1\.30, 2h VaR95 -1\.8%, ES95 -2\.4%/);
   assert.equal(seen[1].method, "POST");
   assert.equal(seen[1].url, "https://edge.cohorra.com/v1/data/world/xray");
   assert.deepEqual(seen[1].body, { portfolio: { BTC: 0.6, ETH: 0.4 }, top_diversifiers: 4 });
@@ -2231,6 +2232,7 @@ test("World brief, xray, and hedge tools route GET/POST payloads and validate ar
     max_gross_hedge: 1.5,
   });
   assert.equal(hedge.structuredContent.vol_reduction_pct, 42);
+  assert.match(hedge.content[0].text, /World 2h Hedge \(maker_low\): BTC -0\.5 \| vol reduction 42%, est cost 2\.1 bp/);
   assert.equal(seen[2].method, "POST");
   assert.equal(seen[2].url, "https://edge.cohorra.com/v1/data/world/hedge");
   assert.deepEqual(seen[2].body, {
@@ -2243,8 +2245,10 @@ test("World brief, xray, and hedge tools route GET/POST payloads and validate ar
   });
 
   await assert.rejects(() => callTool(client, "cohorra_world_xray", { portfolio: ["BTC"] }), /portfolio must be an object/);
+  await assert.rejects(() => callTool(client, "cohorra_world_xray", { portfolio: { BTC: 1 }, top_diversifiers: "3" }), /top_diversifiers/);
   await assert.rejects(() => callTool(client, "cohorra_world_xray", { portfolio: { BTC: 1 }, top_diversifiers: 11 }), /top_diversifiers/);
   await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, ema_w: 1 }), /ema_w/);
+  await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, ema_w: "0.5" }), /ema_w/);
   await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, cost_tier: "bogus" }), /cost_tier/);
   await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, max_gross_hedge: 0 }), /max_gross_hedge/);
 });

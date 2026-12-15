@@ -995,10 +995,13 @@ function summarize(toolName, data) {
       return `World 2h Risk Brief (${sym}, origin ${data.origin_ts_utc ?? "—"}): ${summaryText}`;
     }
     case "cohorra_world_xray": {
-      const enb = isFiniteNum(data.effective_number_of_bets) ? data.effective_number_of_bets.toFixed(2) : "—";
+      const enbRaw = isFiniteNum(data.enb) ? data.enb : data.effective_number_of_bets;
+      const enb = isFiniteNum(enbRaw) ? enbRaw.toFixed(2) : "—";
       const dr = isFiniteNum(data.diversification_ratio) ? data.diversification_ratio.toFixed(2) : "—";
-      const var95 = isFiniteNum(data.var_95_pct) ? `${data.var_95_pct}%` : "—";
-      const es95 = isFiniteNum(data.es_95_pct) ? `${data.es_95_pct}%` : "—";
+      const varRaw = isFiniteNum(data.var95_pct) ? data.var95_pct : data.var_95_pct;
+      const esRaw = isFiniteNum(data.es95_pct) ? data.es95_pct : data.es_95_pct;
+      const var95 = isFiniteNum(varRaw) ? `${varRaw}%` : "—";
+      const es95 = isFiniteNum(esRaw) ? `${esRaw}%` : "—";
       return `World 2h Portfolio X-Ray: ENB ${enb}, DR ${dr}, 2h VaR95 ${var95}, ES95 ${es95}`;
     }
     case "cohorra_world_hedge": {
@@ -1006,8 +1009,11 @@ function summarize(toolName, data) {
         ? Object.entries(data.hedge_weights).map(([k, v]) => `${k} ${isFiniteNum(v) ? (v > 0 ? `+${v}` : `${v}`) : "?"}`).join(", ")
         : "—";
       const volRed = isFiniteNum(data.vol_reduction_pct) ? `${data.vol_reduction_pct}%` : "—";
-      const cost = isFiniteNum(data.estimated_cost_bp) ? `${data.estimated_cost_bp} bp` : "—";
-      return `World 2h Hedge (${data.cost_tier ?? "taker_real"}): ${legs} | vol reduction ${volRed}, est cost ${cost}`;
+      const feeDrag = data.estimated_fee_drag_bp && typeof data.estimated_fee_drag_bp === "object" ? data.estimated_fee_drag_bp : null;
+      const costBp = isFiniteNum(feeDrag?.active_bp) ? feeDrag.active_bp : data.estimated_cost_bp;
+      const cost = isFiniteNum(costBp) ? `${costBp} bp` : "—";
+      const tier = feeDrag?.active_tier ?? data.cost_tier ?? "taker_real";
+      return `World 2h Hedge (${tier}): ${legs} | vol reduction ${volRed}, est cost ${cost}`;
     }
     default:
       return JSON.stringify(data);
@@ -1256,14 +1262,10 @@ export async function callTool(client, name, args = {}) {
       }
       const body = { portfolio: args.portfolio };
       if (args.top_diversifiers !== undefined && args.top_diversifiers !== null) {
-        if (typeof args.top_diversifiers === "boolean" || args.top_diversifiers === "") {
+        if (typeof args.top_diversifiers !== "number" || !Number.isInteger(args.top_diversifiers) || args.top_diversifiers < 1 || args.top_diversifiers > 10) {
           throw new InvalidArgumentsError("top_diversifiers must be an integer between 1 and 10");
         }
-        const topDiv = Number(args.top_diversifiers);
-        if (!Number.isInteger(topDiv) || topDiv < 1 || topDiv > 10) {
-          throw new InvalidArgumentsError("top_diversifiers must be an integer between 1 and 10");
-        }
-        body.top_diversifiers = topDiv;
+        body.top_diversifiers = args.top_diversifiers;
       }
       raw = await client.fetchWorldXray(body);
       data = raw;
@@ -1287,31 +1289,26 @@ export async function callTool(client, name, args = {}) {
         body.prev_hedge_weights = args.prev_hedge_weights;
       }
       if (args.ema_w !== undefined && args.ema_w !== null) {
-        if (typeof args.ema_w === "boolean" || args.ema_w === "") {
+        if (typeof args.ema_w !== "number" || !Number.isFinite(args.ema_w) || args.ema_w < 0 || args.ema_w >= 1) {
           throw new InvalidArgumentsError("ema_w must be a finite number in [0, 1)");
         }
-        const emaW = Number(args.ema_w);
-        if (!Number.isFinite(emaW) || emaW < 0 || emaW >= 1) {
-          throw new InvalidArgumentsError("ema_w must be a finite number in [0, 1)");
-        }
-        body.ema_w = emaW;
+        body.ema_w = args.ema_w;
       }
       if (args.cost_tier !== undefined && args.cost_tier !== null) {
-        const tier = String(args.cost_tier).trim().toLowerCase();
+        if (typeof args.cost_tier !== "string") {
+          throw new InvalidArgumentsError("cost_tier must be one of pre_cost, maker_low, taker_real, stress_10bp, maker, taker");
+        }
+        const tier = args.cost_tier.trim().toLowerCase();
         if (!["pre_cost", "maker_low", "taker_real", "stress_10bp", "maker", "taker"].includes(tier)) {
           throw new InvalidArgumentsError("cost_tier must be one of pre_cost, maker_low, taker_real, stress_10bp, maker, taker");
         }
         body.cost_tier = tier;
       }
       if (args.max_gross_hedge !== undefined && args.max_gross_hedge !== null) {
-        if (typeof args.max_gross_hedge === "boolean" || args.max_gross_hedge === "") {
+        if (typeof args.max_gross_hedge !== "number" || !Number.isFinite(args.max_gross_hedge) || args.max_gross_hedge <= 0) {
           throw new InvalidArgumentsError("max_gross_hedge must be a positive finite number");
         }
-        const cap = Number(args.max_gross_hedge);
-        if (!Number.isFinite(cap) || cap <= 0) {
-          throw new InvalidArgumentsError("max_gross_hedge must be a positive finite number");
-        }
-        body.max_gross_hedge = cap;
+        body.max_gross_hedge = args.max_gross_hedge;
       }
       raw = await client.fetchWorldHedge(body);
       data = raw;
