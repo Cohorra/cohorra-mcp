@@ -13,7 +13,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install mcp-publisher
         run: |
@@ -24,4 +24,15 @@ jobs:
       - name: Authenticate via GitHub OIDC and publish
         run: |
           "$RUNNER_TEMP/mcp-publisher" login github-oidc
-          "$RUNNER_TEMP/mcp-publisher" publish
+          for attempt in 1 2 3; do
+            if "$RUNNER_TEMP/mcp-publisher" publish; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              backoff=$((attempt * 10))
+              echo "mcp-publisher publish attempt $attempt failed; retrying in ${backoff}s..." >&2
+              sleep "$backoff"
+            fi
+          done
+          echo "mcp-publisher publish failed after 3 attempts" >&2
+          exit 1

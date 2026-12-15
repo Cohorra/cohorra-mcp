@@ -1,42 +1,222 @@
 {
-  "schema": "cohorra.world_analytics/5",
-  "access": "builder",
   "product": "cohorra_world_brief",
+  "access": "builder",
   "as_of": "2026-12-02T12:40:00Z",
   "origin_ts_s": 1796215200,
   "origin_ts_utc": "2026-12-02T12:40:00Z",
   "symbol": "BTC",
   "market_symbol": "BTC",
-  "summary_text": "BTC 2h variance is 52% crypto-wide, 31% macro/equities, 17% idiosyncratic; correlation regime is orderly.",
+  "schema": "cohorra.world_analytics/5",
+  "summary_text": "2h cross-asset risk shows 64.2% top-3 absorption, with BTC 2h downside at -1.52% driven primarily by crypto-wide stress (52.0%) and macro & equities spillover (31.0%; crypto-equity coupling +0.31). Today's cross-asset structure most closely resembles Calm range session (84.6% match); a -6.8% BTC baseline regime shock implies -9.4% on SOL vs +0.4% on GOLD.",
   "sentences": [
-    "BTC 2h variance is driven 52% by crypto-wide factor, 31% by macro/equities, and 17% by asset-specific risk.",
-    "Closest historical stress twin is orderly_expansion (distance 0.24)."
+    "2h cross-asset risk shows 64.2% top-3 absorption, with BTC 2h downside at -1.52% driven primarily by crypto-wide stress (52.0%) and macro & equities spillover (31.0%; crypto-equity coupling +0.31).",
+    "Today's cross-asset structure most closely resembles Calm range session (84.6% match); a -6.8% BTC baseline regime shock implies -9.4% on SOL vs +0.4% on GOLD."
   ],
   "facts_packet": {
+    "horizon_label": "2h",
     "anchor_symbol": "BTC",
-    "horizon": "2h"
+    "vol_regime": null,
+    "market_vol_percentile": null,
+    "anchor_q10_pct": -1.52,
+    "anchor_q90_pct": 1.48,
+    "absorption_ratio_pct": 64.2,
+    "crypto_equity_corr": 0.31,
+    "top_driver_label": "Crypto-wide stress",
+    "top_driver_share_pct": 52.0,
+    "second_driver_label": "Macro & equities spillover",
+    "second_driver_share_pct": 31.0,
+    "conviction_score": null,
+    "radar_badge": null,
+    "top_twin_label": "Calm range session",
+    "top_twin_match_pct": 84.6,
+    "stress_cause": "auto",
+    "stress_cause_label": "baseline regime",
+    "sample_shock_requested_pct": -10.0,
+    "sample_shock_pct": -6.8,
+    "sample_shock_clamped": true,
+    "sample_shock_top_hit_symbol": "SOL",
+    "sample_shock_top_hit_delta_pct": -9.4,
+    "sample_shock_buffer_symbol": "GOLD",
+    "sample_shock_buffer_delta_pct": 0.4
   },
   "hallucination_check_passed": true,
   "risk_drivers": {
+    "symbol": "BTC",
+    "group": "crypto_major",
+    "attribution_method": "symmetric_shapley_2block",
+    "horizon_vol_pct": 1.18,
+    "cone_width_vs_normal_pct": null,
+    "regime_percentile_90d": null,
     "shares": {
       "macro_equities": 0.31,
       "crypto_wide": 0.52,
+      "scheduled_catalyst": 0.0,
       "asset_specific": 0.17
     },
-    "attribution": {
-      "macro_equities_pct": 31.0,
-      "crypto_wide_pct": 52.0,
-      "asset_specific_pct": 17.0
-    }
+    "total_share": 1.0,
+    "dominant_driver": "crypto_wide",
+    "attribution": [
+      {
+        "driver": "macro_equities",
+        "label": "Macro & equities spillover",
+        "share": 0.31,
+        "share_pct": 31.0
+      },
+      {
+        "driver": "crypto_wide",
+        "label": "Crypto-wide stress",
+        "share": 0.52,
+        "share_pct": 52.0
+      },
+      {
+        "driver": "scheduled_catalyst",
+        "label": "No scheduled macro/expiry catalyst in window",
+        "active": false,
+        "share": 0.0,
+        "share_pct": 0.0
+      },
+      {
+        "driver": "asset_specific",
+        "label": "BTC-specific volatility",
+        "share": 0.17,
+        "share_pct": 17.0
+      }
+    ]
   },
   "conviction": {
-    "status": "unavailable"
+    "status": "unavailable",
+    "conviction_score": null,
+    "conviction_score_exact": null,
+    "radar_state": "unavailable",
+    "quadrant": null,
+    "badge": null,
+    "severity": null,
+    "guidance": "Multi-member ensemble dispersion is unavailable on this snapshot.",
+    "disagreement_zscore": null,
+    "spread_vs_normal_ratio": null,
+    "raw_dispersion": null,
+    "market_vol_percentile": null,
+    "member_count": 0
   },
   "stress_twins": {
     "fingerprint_dim": 20,
+    "fingerprint": {
+      "corr_crypto_equity": 0.31,
+      "corr_crypto_gold": 0.04,
+      "corr_equity_gold": 0.02,
+      "corr_crypto_oil": 0.11,
+      "corr_equity_oil": 0.16,
+      "corr_btc_alts": 0.68,
+      "corr_within_alts": 0.58,
+      "corr_within_equities": 0.44,
+      "corr_gold_silver": 0.65,
+      "corr_tail_asymmetry": 0.18,
+      "absorption_ratio_top3": 0.642,
+      "absorption_ratio_top1": 0.38,
+      "vol_level_crypto_major": -0.05,
+      "vol_level_crypto_alt": -0.02,
+      "vol_level_equity": -0.1,
+      "vol_level_commodity": -0.08,
+      "vol_ratio_alt_to_btc": 0.12,
+      "vol_ratio_crypto_to_equity": 0.15,
+      "left_tail_skew_crypto": 0.04,
+      "left_tail_skew_equity": 0.02
+    },
     "top_twins": [
-      { "archetype": "orderly_expansion", "distance": 0.24 }
-    ]
+      {
+        "episode_id": "calm_range",
+        "label": "Calm range session",
+        "cause_tag": "auto",
+        "cosine_similarity": 0.846,
+        "match_pct": 84.6,
+        "summary": "Low cross-asset volatility, moderate coupling, and balanced two-sided tails.",
+        "what_happened_next": "Idiosyncratic asset dispersion dominated over broad macro shocks."
+      },
+      {
+        "episode_id": "svb_2023",
+        "label": "Regional bank stress (Mar 2023)",
+        "cause_tag": "macro_risk_off",
+        "cosine_similarity": 0.412,
+        "match_pct": 41.2,
+        "summary": "Bank liquidity scare driving gold bids and two-way swings.",
+        "what_happened_next": "Safe havens outperformed while policy backstops rapidly compressed financial-stress dispersion."
+      },
+      {
+        "episode_id": "tariffs_2025",
+        "label": "Tariff shock selloff (Apr 2025)",
+        "cause_tag": "macro_risk_off",
+        "cosine_similarity": 0.358,
+        "match_pct": 35.8,
+        "summary": "Trade-policy risk-off led by equities and oil weakness.",
+        "what_happened_next": "Equity index volatility led crypto moves across US session handoffs while gold acted as a partial portfolio buffer."
+      }
+    ],
+    "lowest_match": {
+      "episode_id": "ftx_2022",
+      "label": "Exchange contagion (Nov 2022)",
+      "cause_tag": "crypto_leverage",
+      "cosine_similarity": 0.194,
+      "match_pct": 19.4,
+      "summary": "Crypto-native exchange shock with altcoin drawdown while equities stayed decoupled.",
+      "what_happened_next": "Non-crypto equities ignored the shock while crypto cross-correlations remained tight through counterparty unwind."
+    },
+    "all_matches": [
+      {
+        "episode_id": "calm_range",
+        "label": "Calm range session",
+        "cause_tag": "auto",
+        "cosine_similarity": 0.846,
+        "match_pct": 84.6,
+        "summary": "Low cross-asset volatility, moderate coupling, and balanced two-sided tails.",
+        "what_happened_next": "Idiosyncratic asset dispersion dominated over broad macro shocks."
+      },
+      {
+        "episode_id": "svb_2023",
+        "label": "Regional bank stress (Mar 2023)",
+        "cause_tag": "macro_risk_off",
+        "cosine_similarity": 0.412,
+        "match_pct": 41.2,
+        "summary": "Bank liquidity scare driving gold bids and two-way swings.",
+        "what_happened_next": "Safe havens outperformed while policy backstops rapidly compressed financial-stress dispersion."
+      },
+      {
+        "episode_id": "tariffs_2025",
+        "label": "Tariff shock selloff (Apr 2025)",
+        "cause_tag": "macro_risk_off",
+        "cosine_similarity": 0.358,
+        "match_pct": 35.8,
+        "summary": "Trade-policy risk-off led by equities and oil weakness.",
+        "what_happened_next": "Equity index volatility led crypto moves across US session handoffs while gold acted as a partial portfolio buffer."
+      },
+      {
+        "episode_id": "yen_carry_2024",
+        "label": "Yen carry unwind (Aug 2024)",
+        "cause_tag": "macro_risk_off",
+        "cosine_similarity": 0.311,
+        "match_pct": 31.1,
+        "summary": "Global cross-asset deleveraging with tight crypto-equity downside lock.",
+        "what_happened_next": "Cross-asset correlation stayed elevated for ~36 hours before equities stabilized first and crypto rebounded."
+      },
+      {
+        "episode_id": "luna_2022",
+        "label": "Luna depeg (May 2022)",
+        "cause_tag": "crypto_leverage",
+        "cosine_similarity": 0.245,
+        "match_pct": 24.5,
+        "summary": "Crypto liquidation spiral with altcoin beta blowout.",
+        "what_happened_next": "Altcoin volatility stayed elevated for days while majors stabilized first once forced liquidations exhausted."
+      },
+      {
+        "episode_id": "ftx_2022",
+        "label": "Exchange contagion (Nov 2022)",
+        "cause_tag": "crypto_leverage",
+        "cosine_similarity": 0.194,
+        "match_pct": 19.4,
+        "summary": "Crypto-native exchange shock with altcoin drawdown while equities stayed decoupled.",
+        "what_happened_next": "Non-crypto equities ignored the shock while crypto cross-correlations remained tight through counterparty unwind."
+      }
+    ],
+    "disclaimer": "Historical similarity describes current cross-asset structure, not a guaranteed replay."
   },
   "corr_regime": {
     "avg_corr_calm": 0.38,
@@ -44,7 +224,13 @@
     "corr_tail_asymmetry": 0.18,
     "crypto_equity_corr": 0.31
   },
+  "freshness": {
+    "status": "fixture",
+    "stale": false,
+    "age_s": 0,
+    "words": "Offline sample fixture."
+  },
+  "elapsed_ms": 0,
   "state": "fixture",
-  "sample_fixture": true,
-  "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." }
+  "sample_fixture": true
 }

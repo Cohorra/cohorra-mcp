@@ -247,7 +247,7 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   });
   assert.equal(wxray.structuredContent.product, "cohorra_world_xray");
   assert.equal(wxray.structuredContent.enb, 1.68);
-  assert.match(wxray.content[0].text, /World 2h Portfolio X-Ray: ENB 1\.68, DR 1\.24, 2h VaR95 -2\.14%, ES95 -2\.92%/);
+  assert.match(wxray.content[0].text, /World 2h Portfolio X-Ray: ENB 1\.68, DR 1\.24, 2h VaR95 2\.14%, ES95 2\.92%/);
 
   const whedge = await callTool(client, "cohorra_world_hedge", {
     portfolio: { SOL: 0.6, "xyz:NVDA": 0.4 },
@@ -2251,4 +2251,238 @@ test("World brief, xray, and hedge tools route GET/POST payloads and validate ar
   await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, ema_w: "0.5" }), /ema_w/);
   await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, cost_tier: "bogus" }), /cost_tier/);
   await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, max_gross_hedge: 0 }), /max_gross_hedge/);
+});
+
+test("v0.3.12 normalizeCoin fixes lowercase k-coins, preserves HL 1000x/camelCase k-tokens, and strips -PERP", () => {
+  // Normal K-initial coins must uppercase cleanly (not kAS, kAVA, etc.).
+  assert.equal(normalizeCoin("kas"), "KAS");
+  assert.equal(normalizeCoin("kava"), "KAVA");
+  assert.equal(normalizeCoin("kaito"), "KAITO");
+  assert.equal(normalizeCoin("kmno"), "KMNO");
+  assert.equal(normalizeCoin("ksm"), "KSM");
+  assert.equal(normalizeCoin("Kava"), "KAVA");
+
+  // Known HL 1000x k-prefixed tokens preserve lowercase k regardless of input case.
+  for (const [inp, expected] of [
+    ["kpepe", "kPEPE"],
+    ["KPEPE", "kPEPE"],
+    ["kPEPE", "kPEPE"],
+    ["kshib", "kSHIB"],
+    ["kbonk", "kBONK"],
+    ["kfloki", "kFLOKI"],
+    ["klunc", "kLUNC"],
+    ["kneiro", "kNEIRO"],
+    ["kdogs", "kDOGS"],
+    ["kFOO", "kFOO"],
+  ]) {
+    assert.equal(normalizeCoin(inp), expected, `normalizeCoin(${inp})`);
+  }
+
+  // Trailing -PERP suffix stripped cleanly before normalization.
+  assert.equal(normalizeCoin("BTC-PERP"), "BTC");
+  assert.equal(normalizeCoin("btc-perp"), "BTC");
+  assert.equal(normalizeCoin("xyz:nvda-perp"), "xyz:NVDA");
+  assert.equal(normalizeCoin("kpepe-perp"), "kPEPE");
+  assert.equal(normalizeCoin("kas-perp"), "KAS");
+  assert.throws(() => normalizeCoin("-PERP"), /valid perpetual symbol/);
+  assert.throws(() => normalizeCoin("BTC-PERP-PERP"), /valid perpetual symbol/);
+});
+
+test("v0.3.12 client hardening: redirect:error, trimmed whitespace apiKey, 8MB response cap, and fixture path confinement", async () => {
+  // 1. Whitespace-only apiKey behaves as keyless (no Bearer header); padded key is trimmed.
+  const seenAuth = [];
+  const seenRedirects = [];
+  const mockFetch = async (_url, init) => {
+    seenAuth.push(init.headers.authorization);
+    seenRedirects.push(init.redirect);
+    return new Response(JSON.stringify({ product: "cohorra_scorecard", status: "ok", models: {} }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  const wsClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    apiKey: "   \t  ",
+    fetchImpl: mockFetch,
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  assert.equal(wsClient.apiKey, "");
+  await wsClient.fetchScorecard();
+  assert.equal(seenAuth[0], undefined);
+  assert.equal(seenRedirects[0], "error");
+
+  const paddedClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    apiKey: "  ck_live_unit_test_0123456789abcdef0123456789abcdef  ",
+    fetchImpl: mockFetch,
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  assert.equal(paddedClient.apiKey, "ck_live_unit_test_0123456789abcdef0123456789abcdef");
+  await paddedClient.fetchScorecard();
+  assert.equal(seenAuth[1], "Bearer ck_live_unit_test_0123456789abcdef0123456789abcdef");
+
+  // 2. Response byte cap rejects oversized Content-Length and oversized streaming bodies (> 8 MB default & custom cap).
+  const hugeHeaderClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () =>
+      new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json", "content-length": String(9 * 1024 * 1024) },
+      }),
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  await assert.rejects(
+    () => hugeHeaderClient.fetchScorecard(),
+    (err) => err instanceof CohorraApiError && err.status === 502 && err.code === "response_too_large",
+  );
+
+  // Streaming >8 MB without Content-Length header is cut off cleanly.
+  const streamClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () => {
+      const chunk = new Uint8Array(1024 * 1024); // 1 MiB
+      let sent = 0;
+      const body = new ReadableStream({
+        pull(controller) {
+          if (sent >= 9) {
+            controller.close();
+            return;
+          }
+          sent += 1;
+          controller.enqueue(chunk);
+        },
+      });
+      return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    },
+    cacheEnabled: false,
+    checkUpdates: false,
+  });
+  await assert.rejects(
+    () => streamClient.fetchScorecard(),
+    (err) => err instanceof CohorraApiError && err.status === 502 && err.code === "response_too_large",
+  );
+
+  // 3. Fixture path confinement rejects traversal attempts in _readFixture and _readCoinFixture.
+  const fxClient = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+  for (const badPath of ["../package.json", "../../etc/passwd", "/etc/passwd", ".", ""]) {
+    await assert.rejects(
+      () => fxClient._readFixture(badPath),
+      (err) => err instanceof CohorraApiError && err.status === 400 && err.code === "invalid_fixture_path",
+    );
+  }
+  for (const badCoin of ["../package", "a/../../package", "..", ""]) {
+    await assert.rejects(
+      () => fxClient._readCoinFixture("hl_levels", badCoin),
+      (err) => err instanceof CohorraApiError && err.status === 400 && err.code === "invalid_fixture_path",
+    );
+  }
+});
+
+test("v0.3.12 portfolio validation runs before fixture/live dispatch and World brief/xray fixtures match live Edge shape", async () => {
+  const fxClient = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
+
+  // Empty portfolio, non-finite weights, >32 entries, >1e6 magnitude, zero gross exposure all rejected in fixtures mode!
+  const tooMany = Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`COIN${i}`, 0.01]));
+  for (const [toolName, baseArgs] of [
+    ["cohorra_world_xray", {}],
+    ["cohorra_world_hedge", {}],
+    ["cohorra_world_what_if", { shock_asset: "BTC", shock_pct: -5 }],
+  ]) {
+    for (const badPort of [
+      {},
+      { BAD: "nan" },
+      { BTC: Number.NaN },
+      { BTC: Number.POSITIVE_INFINITY },
+      { BTC: 0 },
+      { BTC: 2e6 },
+      tooMany,
+      JSON.parse('{"__proto__": 1}'),
+    ]) {
+      await assert.rejects(
+        () => callTool(fxClient, toolName, { ...baseArgs, portfolio: badPort }),
+        (err) => err instanceof InvalidArgumentsError,
+        `${toolName} must reject invalid portfolio ${JSON.stringify(badPort)}`,
+      );
+    }
+  }
+
+  // prev_hedge_weights validates weights & entry count too (allows empty {}).
+  const okEmptyPrev = await callTool(fxClient, "cohorra_world_hedge", {
+    portfolio: { SOL: 0.6, "xyz:NVDA": 0.4 },
+    prev_hedge_weights: {},
+  });
+  assert.equal(okEmptyPrev.structuredContent.product, "cohorra_world_hedge");
+  await assert.rejects(
+    () => callTool(fxClient, "cohorra_world_hedge", { portfolio: { SOL: 1 }, prev_hedge_weights: { BTC: "nan" } }),
+    (err) => err instanceof InvalidArgumentsError,
+  );
+
+  // World brief fixture aligns with live Edge RiskBriefResult shape.
+  const brief = (await callTool(fxClient, "cohorra_world_brief", { coin: "BTC" })).structuredContent;
+  assert.equal(brief.risk_drivers.attribution_method, "symmetric_shapley_2block");
+  assert.equal(typeof brief.risk_drivers.shares.scheduled_catalyst, "number");
+  assert.equal(Array.isArray(brief.risk_drivers.attribution), true);
+  assert.equal(brief.risk_drivers.attribution.length, 4);
+  assert.equal(brief.conviction.radar_state, "unavailable");
+  assert.equal(brief.conviction.member_count, 0);
+  assert.equal(brief.stress_twins.fingerprint_dim, 20);
+  assert.equal(Object.keys(brief.stress_twins.fingerprint).length, 20);
+  assert.equal(brief.stress_twins.top_twins[0].episode_id, "calm_range");
+  assert.equal(typeof brief.stress_twins.top_twins[0].cosine_similarity, "number");
+  assert.equal(typeof brief.stress_twins.top_twins[0].match_pct, "number");
+  assert.equal(brief.stress_twins.all_matches.length, 6);
+  assert.equal(brief.facts_packet.horizon_label, "2h");
+  assert.equal(brief.facts_packet.top_twin_label, "Calm range session");
+
+  // World xray fixture aligns with live Edge DiversificationXrayResult shape.
+  const xray = (await callTool(fxClient, "cohorra_world_xray", { portfolio: { BTC: 0.5, ETH: 0.3, "xyz:NVDA": 0.2 } }))
+    .structuredContent;
+  assert.ok(xray.var95_pct > 0 && xray.es95_pct > 0);
+  assert.equal(typeof xray.positions[0].marginal_es95_pct, "number");
+  assert.equal(typeof xray.positions[0].component_es95_share, "number");
+  assert.equal(typeof xray.positions[0].group, "string");
+  assert.equal(typeof xray.top_diversifiers[0].es95_delta_5pct_realloc_pct, "number");
+  assert.equal(typeof xray.top_diversifiers[0].corr_to_portfolio, "number");
+  assert.equal(xray.top_diversifiers[0].symbol, "GOLD");
+});
+
+test("v0.3.12 CLI --api-key emits stderr deprecation warning and README/workflow hardening checks pass", async () => {
+  // Spawn CLI with --api-key in fixtures mode and verify stderr warning without leaking key.
+  const testKey = "ck_live_unit_test_0123456789abcdef0123456789abcdef";
+  const child = spawn(process.execPath, [BIN_PATH, "--fixtures", FIXTURES_DIR, "--api-key", testKey], {
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const stderrText = await new Promise((resolve, reject) => {
+    let err = "";
+    child.stderr.on("data", (c) => {
+      err += c.toString("utf8");
+    });
+    child.on("error", reject);
+    child.on("close", () => resolve(err));
+    child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" })}\n`);
+  });
+  assert.match(stderrText, /--api-key.*deprecated/i);
+  assert.ok(!stderrText.includes(testKey), "stderr deprecation warning must never echo raw API key");
+
+  // README checks: no --key <ck_live_, contact@cohorra.com (not sales@), 503 delayed_preview_unavailable, unified nightly cadence.
+  const readme = readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
+  assert.doesNotMatch(readme, /--key\s+<ck_live_/);
+  assert.doesNotMatch(readme, /sales@cohorra\.com/);
+  assert.match(readme, /contact@cohorra\.com/);
+  assert.match(readme, /503 delayed_preview_unavailable/);
+  assert.match(readme, /state: warming_delayed_preview/);
+  assert.doesNotMatch(readme, /morning \+ midday/i);
+
+  // Workflow pins actions/checkout by 40-char SHA and includes retry loop around mcp-publisher publish.
+  const wf = readFileSync(path.join(PKG_ROOT, ".github", "workflows", "publish-mcp-registry.yml"), "utf8");
+  assert.match(wf, /actions\/checkout@[0-9a-f]{40}/);
+  assert.match(wf, /for attempt in 1 2 3;/);
+  assert.match(wf, /mcp-publisher.*publish/);
 });

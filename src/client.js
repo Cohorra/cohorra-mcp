@@ -37,10 +37,19 @@ export class CohorraApiError extends Error {
   }
 }
 
+export const DEFAULT_API_ORIGIN = "https://edge.cohorra.com";
+export const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 
-export function validateApiUrl(raw) {
+export function isCustomUrlAllowed(env = process.env) {
+  const raw = env?.COHORRA_ALLOW_CUSTOM_URL;
+  if (raw === undefined || raw === null) return false;
+  const normalized = String(raw).trim().toLowerCase();
+  return normalized === "1" || normalized === "true" || normalized === "yes";
+}
+
+export function validateApiUrl(raw, { allowCustomUrl = false } = {}) {
   const rawStr = String(raw ?? "");
   if (CONTROL_CHAR_RE.test(rawStr)) {
     throw new Error("Cohorra API URL must not contain control characters");
@@ -52,17 +61,89 @@ export function validateApiUrl(raw) {
   } catch {
     throw new Error("Cohorra API URL must be a valid https:// URL (or http:// on loopback)");
   }
+  if (parsed.username || parsed.password) {
+    throw new Error("Cohorra API URL must not contain embedded credentials");
+  }
+  if (parsed.search || parsed.hash || trimmed.includes("?") || trimmed.includes("#")) {
+    throw new Error("Cohorra API URL must not contain query parameters or fragments");
+  }
   const proto = parsed.protocol.toLowerCase();
   const host = parsed.hostname.toLowerCase();
-  if (proto === "https:") {
-    return trimmed;
+  const isLoopback = LOOPBACK_HOSTS.has(host);
+  if (proto !== "https:" && !(proto === "http:" && isLoopback)) {
+    throw new Error(
+      `Insecure Cohorra API URL (${trimmed}): remote endpoints must use https:// (plain http:// is allowed only for localhost, 127.0.0.1, or [::1])`,
+    );
   }
-  if (proto === "http:" && LOOPBACK_HOSTS.has(host)) {
-    return trimmed;
+  const isTrustedOrigin = parsed.origin === DEFAULT_API_ORIGIN || isLoopback;
+  if (!isTrustedOrigin && !allowCustomUrl) {
+    throw new Error(
+      `Untrusted Cohorra API URL (${trimmed}): only ${DEFAULT_API_ORIGIN} and loopback hosts are allowed by default (pass --allow-custom-url or set COHORRA_ALLOW_CUSTOM_URL=1 to opt in)`,
+    );
   }
-  throw new Error(
-    `Insecure Cohorra API URL (${trimmed}): remote endpoints must use https:// (plain http:// is allowed only for localhost, 127.0.0.1, or [::1])`,
-  );
+  return trimmed;
+}
+
+export async function readResponseTextCapped(res, maxBytes = MAX_RESPONSE_BYTES) {
+  const contentLength = res?.headers?.get?.("content-length");
+  if (contentLength && /^\d+$/.test(contentLength.trim())) {
+    const declared = Number(contentLength.trim());
+    if (declared > maxBytes) {
+      try {
+        await res.body?.cancel?.();
+      } catch {
+        // ignore body cancel error
+      }
+      throw new CohorraApiError(`Upstream response from Cohorra API exceeded maximum size of ${maxBytes} bytes`, {
+        status: 502,
+        code: "response_too_large",
+      });
+    }
+  }
+  if (res?.body && typeof res.body.getReader === "function") {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        const buf = value instanceof Uint8Array ? value : Buffer.from(value);
+        totalBytes += buf.byteLength;
+        if (totalBytes > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore cancel error
+          }
+          throw new CohorraApiError(`Upstream response from Cohorra API exceeded maximum size of ${maxBytes} bytes`, {
+            status: 502,
+            code: "response_too_large",
+          });
+        }
+        chunks.push(buf);
+      }
+    } finally {
+      try {
+        reader.releaseLock?.();
+      } catch {
+        // ignore releaseLock error
+      }
+    }
+    return totalBytes === 0 ? "" : Buffer.concat(chunks, totalBytes).toString("utf8");
+  }
+  if (typeof res?.text === "function") {
+    const text = await res.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      throw new CohorraApiError(`Upstream response from Cohorra API exceeded maximum size of ${maxBytes} bytes`, {
+        status: 502,
+        code: "response_too_large",
+      });
+    }
+    return text;
+  }
+  return "";
 }
 
 export class CohorraClient {
@@ -70,8 +151,10 @@ export class CohorraClient {
     mode = "api",
     apiUrl = "https://edge.cohorra.com",
     apiKey = "",
+    allowCustomUrl = undefined,
     fixturesDir = "",
     timeoutMs = 15000,
+    maxResponseBytes = MAX_RESPONSE_BYTES,
     fetchImpl = globalThis.fetch,
     cacheEnabled = true,
     maxCacheEntries = 200,
@@ -85,10 +168,16 @@ export class CohorraClient {
     env = process.env,
   } = {}) {
     this.mode = mode;
-    this.apiUrl = mode === "fixtures" ? String(apiUrl ?? "").replace(/\/+$/, "") : validateApiUrl(apiUrl);
-    this.apiKey = apiKey;
+    const resolvedAllowCustomUrl = allowCustomUrl === undefined ? isCustomUrlAllowed(env) : Boolean(allowCustomUrl);
+    this.apiUrl =
+      mode === "fixtures"
+        ? String(apiUrl ?? "").replace(/\/+$/, "")
+        : validateApiUrl(apiUrl, { allowCustomUrl: resolvedAllowCustomUrl });
+    this.apiKey = String(apiKey ?? "").trim();
+    this.allowCustomUrl = resolvedAllowCustomUrl;
     this.fixturesDir = fixturesDir;
     this.timeoutMs = timeoutMs;
+    this.maxResponseBytes = maxResponseBytes;
     this.fetch = fetchImpl;
     this.cacheEnabled = cacheEnabled;
     this.maxCacheEntries = maxCacheEntries;
@@ -176,14 +265,16 @@ export class CohorraClient {
         method,
         headers: reqHeaders,
         signal: controller.signal,
+        redirect: "error",
       };
       if (bodyPayload !== undefined) {
         reqHeaders["content-type"] = "application/json";
         init.body = JSON.stringify(bodyPayload);
       }
       res = await this.fetch(url, init);
-      text = await res.text();
+      text = await readResponseTextCapped(res, this.maxResponseBytes);
     } catch (err) {
+      if (err instanceof CohorraApiError) throw err;
       const isAbort = err?.name === "AbortError" || controller.signal.aborted;
       const msg = isAbort ? `Request timed out after ${this.timeoutMs}ms` : err?.message ?? String(err);
       throw new CohorraApiError(`Network error reaching Cohorra API: ${msg}`, { code: "network_error" });
@@ -288,7 +379,12 @@ export class CohorraClient {
     if (!this.fixturesDir) {
       throw new CohorraApiError("fixturesDir is required in fixtures mode", { code: "config_error" });
     }
-    const file = path.join(this.fixturesDir, name);
+    const resolvedDir = path.resolve(this.fixturesDir);
+    const file = path.resolve(resolvedDir, String(name ?? ""));
+    const dirPrefix = resolvedDir.endsWith(path.sep) ? resolvedDir : `${resolvedDir}${path.sep}`;
+    if (!file.startsWith(dirPrefix)) {
+      throw new CohorraApiError(`Invalid fixture path: ${name}`, { status: 400, code: "invalid_fixture_path" });
+    }
     try {
       const raw = await readFile(file, "utf8");
       const parsed = JSON.parse(raw);
@@ -305,8 +401,19 @@ export class CohorraClient {
   }
 
   async _readCoinFixture(base, coin) {
-    const slug = coin.toLowerCase().replaceAll(":", "_");
+    const slug = String(coin ?? "").toLowerCase().replaceAll(":", "_");
+    if (!slug || !/^[a-z0-9_-]+$/.test(slug) || slug.includes("..")) {
+      throw new CohorraApiError(`Invalid fixture coin: ${coin}`, { status: 400, code: "invalid_fixture_path" });
+    }
     const filename = `${base}_${slug}.json`;
+    if (this.fixturesDir) {
+      const resolvedDir = path.resolve(this.fixturesDir);
+      const resolvedFile = path.resolve(resolvedDir, filename);
+      const dirPrefix = resolvedDir.endsWith(path.sep) ? resolvedDir : `${resolvedDir}${path.sep}`;
+      if (!resolvedFile.startsWith(dirPrefix)) {
+        throw new CohorraApiError(`Invalid fixture path: ${filename}`, { status: 400, code: "invalid_fixture_path" });
+      }
+    }
     try {
       return await this._readFixture(filename);
     } catch (err) {

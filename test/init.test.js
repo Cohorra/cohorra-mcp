@@ -10,11 +10,15 @@ import {
   InitAbortedError,
   applyConfigUpdate,
   mergeCodexToml,
+  mergeJsonConfig,
+  normalizeInitUrl,
   parseInitArgs,
   promptMaskedKey,
+  readKeyFromStdin,
   runInit,
   tomlEscape,
   validateApiUrl,
+  verifyConnection,
 } from "../src/index.js";
 
 const VALID_KEY = "ck_live_unit_test_0123456789abcdef0123456789abcdef";
@@ -62,11 +66,13 @@ test("init configures all 5 clients, creates backups, enforces 0600 perms, and i
     };
 
     const out = captureOut();
+    const err = captureOut();
     const res = await runInit(["--key", VALID_KEY, "--non-interactive"], {
       homeDir: home,
       platform: "linux",
       env: {},
       output: out,
+      stderr: err,
       fetchImpl: mockFetch,
       now: new Date("2026-11-29T21:00:00Z"),
     });
@@ -76,7 +82,9 @@ test("init configures all 5 clients, creates backups, enforces 0600 perms, and i
     assert.equal(res.verification.ok, true);
     assert.equal(res.verification.tier, "builder");
     assert.match(out.text(), /Connected to Cohorra live data/);
+    assert.match(err.text(), /--key.*deprecated/i);
     assert.ok(!out.text().includes(VALID_KEY), "raw key must never be printed");
+    assert.ok(!err.text().includes(VALID_KEY), "raw key must never be printed on stderr");
 
     // 1. Claude Desktop preserves existing server and writes stdio npx entry with key + backup + 0600.
     const desktopPath = path.join(home, ".config", "Claude", "claude_desktop_config.json");
@@ -120,11 +128,12 @@ test("init configures all 5 clients, creates backups, enforces 0600 perms, and i
 
     // Idempotent re-run reports unchanged and creates no extra backups.
     const out2 = captureOut();
-    const res2 = await runInit(["--key", VALID_KEY, "--non-interactive", "--no-verify"], {
+    const res2 = await runInit(["--non-interactive", "--no-verify"], {
       homeDir: home,
       platform: "linux",
-      env: {},
+      env: { COHORRA_API_KEY: VALID_KEY },
       output: out2,
+      stderr: captureOut(),
     });
     assert.ok(res2.results.every((r) => r.changed === false && r.backupPath === null));
   } finally {
@@ -175,17 +184,19 @@ test("init supports keyless mode, dry-run, macOS/Windows paths, and interactive 
 
     // Codex keyless update strips any old Authorization block cleanly.
     const codexOut = captureOut();
-    await runInit(["--client", "codex", "--key", VALID_KEY, "--non-interactive", "--no-verify"], {
+    await runInit(["--client", "codex", "--non-interactive", "--no-verify"], {
       homeDir: home,
       platform: "linux",
-      env: {},
+      env: { COHORRA_API_KEY: VALID_KEY },
       output: codexOut,
+      stderr: captureOut(),
     });
     await runInit(["--client", "codex", "--non-interactive", "--no-verify"], {
       homeDir: home,
       platform: "linux",
       env: {},
       output: codexOut,
+      stderr: captureOut(),
     });
     const toml = readFileSync(path.join(home, ".codex", "config.toml"), "utf8");
     assert.match(toml, /\[mcp_servers\.cohorra\]/);
@@ -428,7 +439,7 @@ test("promptMaskedKey and runInit abort cleanly with exitCode 130 and zero write
   }
 });
 
-test("runInit pre-validates all selected targets before writing so a corrupt JSON target causes zero partial writes", async () => {
+test("runInit handles corrupt JSON: skips and reports cleanly under --client all without aborting valid clients, rejects explicit single client", async () => {
   const home = makeTempHome();
   try {
     const desktopDir = path.join(home, ".config", "Claude");
@@ -449,24 +460,48 @@ test("runInit pre-validates all selected targets before writing so a corrupt JSO
     mkdirSync(codexDir, { recursive: true });
     writeFileSync(codexPath, origCodex);
 
+    // Explicit single corrupt client still rejects cleanly with zero writes.
     await assert.rejects(
       () =>
-        runInit(["--key", VALID_KEY, "--non-interactive", "--no-verify"], {
+        runInit(["--client", "claude-code", "--non-interactive", "--no-verify"], {
           homeDir: home,
           platform: "linux",
-          env: {},
+          env: { COHORRA_API_KEY: VALID_KEY },
           output: captureOut(),
+          stderr: captureOut(),
         }),
       /Failed to prepare Claude Code config/,
     );
-
-    // Zero files modified and zero backup files created across all clients.
-    assert.equal(readFileSync(desktopPath, "utf8"), origDesktop);
-    assert.deepEqual(readdirSync(desktopDir), ["claude_desktop_config.json"]);
     assert.equal(readFileSync(claudeCodePath, "utf8"), corruptClaudeCode);
-    assert.deepEqual(readdirSync(cursorDir), []);
-    assert.equal(readFileSync(codexPath, "utf8"), origCodex);
-    assert.deepEqual(readdirSync(codexDir), ["config.toml"]);
+
+    // Under --client all, corrupt Claude Code is skipped & reported while valid clients succeed.
+    const outAll = captureOut();
+    const errAll = captureOut();
+    const resAll = await runInit(["--non-interactive", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      output: outAll,
+      stderr: errAll,
+      now: new Date("2026-12-15T12:00:00Z"),
+    });
+    assert.equal(resAll.exitCode, 0);
+    assert.equal(resAll.errors.length, 1);
+    assert.equal(resAll.errors[0].id, "claude-code");
+    assert.match(errAll.text(), /\[Claude Code\] skipped \(parse error\)/);
+    // Corrupt file stays untouched with zero backup created for it.
+    assert.equal(readFileSync(claudeCodePath, "utf8"), corruptClaudeCode);
+    assert.ok(readdirSync(home).every((f) => !f.startsWith(".claude.json.bak")));
+    // Valid clients (Claude Desktop, Cursor, Codex) were updated cleanly.
+    assert.deepEqual(
+      resAll.results.map((r) => r.id).sort(),
+      ["claude-desktop", "codex", "cursor"],
+    );
+    const updatedDesktop = JSON.parse(readFileSync(desktopPath, "utf8"));
+    assert.equal(updatedDesktop.mcpServers.cohorra.env.COHORRA_API_KEY, VALID_KEY);
+    const updatedCursor = JSON.parse(readFileSync(path.join(cursorDir, "mcp.json"), "utf8"));
+    assert.equal(updatedCursor.mcpServers.cohorra.url, "https://edge.cohorra.com/v1/data/mcp");
+    assert.match(readFileSync(codexPath, "utf8"), /\[mcp_servers\.cohorra\]/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -557,11 +592,12 @@ test("keyless init verify prints honest free/keyless message even when scorecard
 
     // Free API key (24h delayed) must also not claim "live data".
     const outFreeKey = captureOut();
-    const resFreeKey = await runInit(["--client", "cursor", "--key", VALID_KEY, "--non-interactive"], {
+    const resFreeKey = await runInit(["--client", "cursor", "--non-interactive"], {
       homeDir: home,
       platform: "linux",
-      env: {},
+      env: { COHORRA_API_KEY: VALID_KEY },
       output: outFreeKey,
+      stderr: captureOut(),
       fetchImpl: async () =>
         new Response(JSON.stringify({ state: "ok", coin: "BTC" }), {
           status: 200,
@@ -571,6 +607,191 @@ test("keyless init verify prints honest free/keyless message even when scorecard
     assert.equal(resFreeKey.exitCode, 0);
     assert.match(outFreeKey.text(), /Connected to Cohorra API \(tier: free, delay: 24h, status: 200\)/);
     assert.doesNotMatch(outFreeKey.text(), /Connected to Cohorra live data/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v0.3.12 URL hardening: rejects creds/query/hash/untrusted origins unless opted in and strips trailing /v1/data/mcp", async () => {
+  // Reject embedded credentials, query params, fragments (including bare ? / #).
+  for (const bad of [
+    "https://user:pass@edge.cohorra.com",
+    "https://user@edge.cohorra.com",
+    "https://:pass@edge.cohorra.com",
+    "https://edge.cohorra.com?token=1",
+    "https://edge.cohorra.com?",
+    "https://edge.cohorra.com#frag",
+    "https://edge.cohorra.com#",
+  ]) {
+    assert.throws(() => validateApiUrl(bad));
+    assert.throws(() => parseInitArgs(["--url", bad, "--non-interactive"]));
+  }
+
+  // Reject third-party HTTPS origins by default to prevent accidental key exfiltration.
+  for (const untrusted of [
+    "https://evil.example",
+    "https://edge.cohorra.com.evil.com",
+    "https://edge.cohorra.com:8443",
+  ]) {
+    assert.throws(() => validateApiUrl(untrusted), /Untrusted Cohorra API URL/);
+    assert.throws(() => new CohorraClient({ mode: "api", apiUrl: untrusted, env: {} }), /Untrusted Cohorra API URL/);
+    assert.throws(() => parseInitArgs(["--url", untrusted, "--non-interactive"], {}), /Untrusted Cohorra API URL/);
+    await assert.rejects(
+      () => verifyConnection({ url: untrusted, key: VALID_KEY, fetchImpl: async () => new Response("{}") }),
+      /Untrusted Cohorra API URL/,
+    );
+  }
+
+  // Explicit opt-in via allowCustomUrl / --allow-custom-url / COHORRA_ALLOW_CUSTOM_URL=1 permits custom HTTPS (never plain HTTP).
+  assert.equal(validateApiUrl("https://proxy.example.com", { allowCustomUrl: true }), "https://proxy.example.com");
+  assert.throws(() => validateApiUrl("http://proxy.example.com", { allowCustomUrl: true }), /Insecure Cohorra API URL/);
+  const viaFlag = parseInitArgs(["--url", "https://proxy.example.com/v1/data/mcp/", "--allow-custom-url", "--non-interactive"], {});
+  assert.equal(viaFlag.url, "https://proxy.example.com");
+  assert.equal(viaFlag.allowCustomUrl, true);
+  const viaEnv = parseInitArgs(["--url", "https://proxy.example.com/v1/data/mcp", "--non-interactive"], {
+    COHORRA_ALLOW_CUSTOM_URL: "1",
+  });
+  assert.equal(viaEnv.url, "https://proxy.example.com");
+
+  // Strips trailing /v1/data/mcp so client config never gets /v1/data/mcp/v1/data/mcp.
+  assert.equal(normalizeInitUrl("https://edge.cohorra.com/v1/data/mcp"), "https://edge.cohorra.com");
+  assert.equal(normalizeInitUrl("https://edge.cohorra.com/v1/data/mcp/"), "https://edge.cohorra.com");
+  assert.equal(normalizeInitUrl("http://127.0.0.1:8787/v1/data/mcp"), "http://127.0.0.1:8787");
+  const parsed = parseInitArgs(["--url", "https://edge.cohorra.com/v1/data/mcp/", "--non-interactive"], {});
+  assert.equal(parsed.url, "https://edge.cohorra.com");
+  const merged = JSON.parse(mergeJsonConfig("", "json-url", { url: parsed.url, key: "" }));
+  assert.equal(merged.mcpServers.cohorra.url, "https://edge.cohorra.com/v1/data/mcp");
+});
+
+test("v0.3.12 init verifies before writing (401 refuses write, offline warns and writes), enforces redirect:error and response cap", async () => {
+  const home = makeTempHome();
+  try {
+    mkdirSync(path.join(home, ".cursor"), { recursive: true });
+    const cursorPath = path.join(home, ".cursor", "mcp.json");
+
+    // 1. HTTP 401 refuses to write any config and returns exitCode 1.
+    let seenRedirect = null;
+    const out401 = captureOut();
+    const err401 = captureOut();
+    const res401 = await runInit(["--client", "cursor", "--non-interactive"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      output: out401,
+      stderr: err401,
+      fetchImpl: async (_url, init) => {
+        seenRedirect = init.redirect;
+        return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+      },
+    });
+    assert.equal(seenRedirect, "error");
+    assert.equal(res401.exitCode, 1);
+    assert.deepEqual(res401.results, []);
+    assert.equal(res401.verification.status, 401);
+    assert.match(err401.text(), /HTTP 401/);
+    assert.equal(readdirSync(path.join(home, ".cursor")).length, 0, "401 must write zero config files");
+
+    // 2. Network/offline error still writes config with a clean warning and exitCode 0.
+    const outOffline = captureOut();
+    const resOffline = await runInit(["--client", "cursor", "--non-interactive"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      output: outOffline,
+      stderr: captureOut(),
+      fetchImpl: async () => {
+        throw new Error("ENOTFOUND edge.cohorra.com");
+      },
+    });
+    assert.equal(resOffline.exitCode, 0);
+    assert.equal(resOffline.results.length, 1);
+    assert.match(outOffline.text(), /Connection check warning/);
+    assert.equal(JSON.parse(readFileSync(cursorPath, "utf8")).mcpServers.cohorra.headers.Authorization, `Bearer ${VALID_KEY}`);
+
+    // 3. verifyConnection caps oversized response bodies cleanly.
+    const capRes = await verifyConnection({
+      url: "https://edge.cohorra.com",
+      key: "",
+      maxResponseBytes: 128,
+      fetchImpl: async () => new Response("x".repeat(512), { status: 200 }),
+    });
+    assert.equal(capRes.ok, false);
+    assert.equal(capRes.status, 502);
+    assert.match(capRes.error, /exceeded maximum size of 128 bytes/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v0.3.12 init trims keys, supports --key-stdin, accepts EOF without newline, strips UTF-8 BOM, and enforces 0600 even when unchanged", async () => {
+  const home = makeTempHome();
+  try {
+    // 1. Whitespace-only COHORRA_API_KEY behaves as keyless; whitespace around key is trimmed.
+    const emptyEnvOpts = parseInitArgs(["--non-interactive"], { COHORRA_API_KEY: "   \t  " });
+    assert.equal(emptyEnvOpts.key, "");
+    const paddedKeyOpts = parseInitArgs(["--key", `  ${VALID_KEY}  `, "--non-interactive"], {});
+    assert.equal(paddedKeyOpts.key, VALID_KEY);
+    assert.equal(paddedKeyOpts.keyViaArgv, true);
+    assert.throws(() => parseInitArgs(["--key", VALID_KEY, "--key-stdin"]), /Cannot combine --key and --key-stdin/);
+
+    // 2. Non-empty piped stdin without trailing newline is accepted by promptMaskedKey and readKeyFromStdin.
+    const noNlPrompt = new PassThrough();
+    noNlPrompt.end(`  ${VALID_KEY}  `);
+    assert.equal(await promptMaskedKey({ input: noNlPrompt, output: captureOut() }), VALID_KEY);
+
+    const noNlStdin = new PassThrough();
+    noNlStdin.end(VALID_KEY);
+    assert.equal(await readKeyFromStdin({ input: noNlStdin }), VALID_KEY);
+
+    // 3. --key-stdin configures client cleanly without printing deprecation warning or prompt.
+    mkdirSync(path.join(home, ".cursor"), { recursive: true });
+    const cursorPath = path.join(home, ".cursor", "mcp.json");
+    // Seed config with UTF-8 BOM and loose 0644 perms.
+    writeFileSync(cursorPath, `\uFEFF{"mcpServers":{"other":{"url":"https://example.com"}}}\n`, { mode: 0o644 });
+
+    const stdinStream = new PassThrough();
+    stdinStream.end(VALID_KEY);
+    const outStdin = captureOut();
+    const errStdin = captureOut();
+    const resStdin = await runInit(["--client", "cursor", "--key-stdin", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      input: stdinStream,
+      output: outStdin,
+      stderr: errStdin,
+    });
+    assert.equal(resStdin.exitCode, 0);
+    assert.equal(errStdin.text(), "", "--key-stdin must not emit --key deprecation warning");
+    const parsedCursor = JSON.parse(readFileSync(cursorPath, "utf8"));
+    assert.equal(parsedCursor.mcpServers.other.url, "https://example.com");
+    assert.equal(parsedCursor.mcpServers.cohorra.headers.Authorization, `Bearer ${VALID_KEY}`);
+    assert.equal(statSync(cursorPath).mode & 0o777, 0o600);
+
+    // 4. Re-running init when content is unchanged (changed === false) STILL enforces 0600 if perms were loosened to 0644.
+    const { chmodSync } = await import("node:fs");
+    chmodSync(cursorPath, 0o644);
+    assert.equal(statSync(cursorPath).mode & 0o777, 0o644);
+    // Dry-run does NOT chmod.
+    await runInit(["--client", "cursor", "--dry-run", "--non-interactive", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      output: captureOut(),
+      stderr: captureOut(),
+    });
+    assert.equal(statSync(cursorPath).mode & 0o777, 0o644);
+    // Live re-run tightens perms to 0600 even with changed === false and zero backup.
+    const resTighten = await runInit(["--client", "cursor", "--non-interactive", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      output: captureOut(),
+      stderr: captureOut(),
+    });
+    assert.equal(resTighten.results[0].changed, false);
+    assert.equal(resTighten.results[0].backupPath, null);
+    assert.equal(statSync(cursorPath).mode & 0o777, 0o600);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

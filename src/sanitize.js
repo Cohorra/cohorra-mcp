@@ -12,6 +12,7 @@ export class InvalidArgumentsError extends Error {
 export const ALLOWED_TIMEFRAMES = ["5m", "15m", "1h", "4h", "all"];
 
 const COIN_RE = /^(?:[A-Za-z0-9]{1,12}:)?[A-Za-z0-9]{1,20}$/;
+const HL_1000X_K_COINS = new Set(["KPEPE", "KSHIB", "KBONK", "KFLOKI", "KLUNC", "KNEIRO", "KDOGS"]);
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 
 export function normalizeAsOf(raw) {
@@ -34,7 +35,10 @@ export function normalizeAsOf(raw) {
 }
 
 export function normalizeCoin(raw) {
-  const s = String(raw ?? "").trim();
+  let s = String(raw ?? "").trim();
+  if (/-perp$/i.test(s)) {
+    s = s.slice(0, -5);
+  }
   if (!s || !COIN_RE.test(s)) {
     throw new InvalidArgumentsError("coin must be a valid perpetual symbol such as BTC, ETH, kPEPE, or xyz:NVDA");
   }
@@ -44,10 +48,11 @@ export function normalizeCoin(raw) {
     const sym = s.slice(colon + 1).toUpperCase();
     return `${dex}:${sym}`;
   }
-  if (/^k[A-Za-z]{2,}$/.test(s)) {
-    return `k${s.slice(1).toUpperCase()}`;
+  const upper = s.toUpperCase();
+  if (HL_1000X_K_COINS.has(upper) || /^k[A-Z]{2,}$/.test(s)) {
+    return `k${upper.slice(1)}`;
   }
-  return s.toUpperCase();
+  return upper;
 }
 
 export function clampHours(raw, defaultHours = 24, maxHours = 96) {

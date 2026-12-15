@@ -1,4 +1,12 @@
-export { CohorraClient, CohorraApiError, validateApiUrl } from "./client.js";
+export {
+  CohorraClient,
+  CohorraApiError,
+  DEFAULT_API_ORIGIN,
+  MAX_RESPONSE_BYTES,
+  isCustomUrlAllowed,
+  readResponseTextCapped,
+  validateApiUrl,
+} from "./client.js";
 export { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
 export {
   handleJsonRpc,
@@ -30,9 +38,11 @@ export {
   commitConfigUpdate,
   mergeCodexToml,
   mergeJsonConfig,
+  normalizeInitUrl,
   parseInitArgs,
   prepareConfigUpdate,
   promptMaskedKey,
+  readKeyFromStdin,
   runInit,
   selectTargets,
   tomlEscape,

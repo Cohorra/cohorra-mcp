@@ -1021,6 +1021,60 @@ function summarize(toolName, data) {
 }
 
 const TOOL_SPEC_BY_NAME = new Map(TOOL_SPECS.map((spec) => [spec.name, spec]));
+const MAX_PORTFOLIO_POSITIONS = 32;
+const MAX_PORTFOLIO_WEIGHT = 1e6;
+const FORBIDDEN_MAP_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function validatePortfolioMap(raw, fieldName = "portfolio", { allowEmpty = false } = {}) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new InvalidArgumentsError(
+      fieldName === "portfolio"
+        ? 'portfolio must be an object mapping market symbols to signed finite weights (e.g. {"BTC": 0.5, "ETH": 0.3})'
+        : `${fieldName} must be an object mapping market symbols to finite weights`,
+    );
+  }
+  const entries = Object.entries(raw);
+  if (!allowEmpty && entries.length === 0) {
+    throw new InvalidArgumentsError(`${fieldName} must be a non-empty object with at least one position`);
+  }
+  if (entries.length > MAX_PORTFOLIO_POSITIONS) {
+    throw new InvalidArgumentsError(`${fieldName} supports at most ${MAX_PORTFOLIO_POSITIONS} positions`);
+  }
+  const acc = Object.create(null);
+  for (const [rawSym, rawW] of entries) {
+    if (FORBIDDEN_MAP_KEYS.has(rawSym.trim().toLowerCase())) {
+      throw new InvalidArgumentsError(`Invalid symbol in ${fieldName}: ${rawSym}`);
+    }
+    const sym = normalizeCoin(rawSym);
+    if (typeof rawW !== "number" || !Number.isFinite(rawW)) {
+      throw new InvalidArgumentsError(`${fieldName} weight for ${rawSym} must be a finite number`);
+    }
+    if (Math.abs(rawW) > MAX_PORTFOLIO_WEIGHT) {
+      throw new InvalidArgumentsError(
+        `${fieldName} weight for ${rawSym} exceeds maximum magnitude (${MAX_PORTFOLIO_WEIGHT})`,
+      );
+    }
+    const combined = (acc[sym] ?? 0) + rawW;
+    if (!Number.isFinite(combined) || Math.abs(combined) > MAX_PORTFOLIO_WEIGHT) {
+      throw new InvalidArgumentsError(
+        `${fieldName} combined weight for ${sym} exceeds maximum magnitude (${MAX_PORTFOLIO_WEIGHT})`,
+      );
+    }
+    acc[sym] = combined;
+  }
+  const normalized = {};
+  let gross = 0;
+  for (const [k, v] of Object.entries(acc)) {
+    if (Math.abs(v) > 1e-12) {
+      normalized[k] = v;
+      gross += Math.abs(v);
+    }
+  }
+  if (!allowEmpty && (Object.keys(normalized).length === 0 || gross <= 1e-12)) {
+    throw new InvalidArgumentsError(`${fieldName} must have non-zero gross exposure`);
+  }
+  return normalized;
+}
 
 export async function callTool(client, name, args = {}) {
   if (!args || typeof args !== "object" || Array.isArray(args)) {
@@ -1241,10 +1295,7 @@ export async function callTool(client, name, args = {}) {
       const targetCoin = args.coin ? normalizeCoin(args.coin) : shockAsset;
       const body = { symbol: targetCoin, shocks };
       if (args.portfolio !== undefined && args.portfolio !== null) {
-        if (typeof args.portfolio !== "object" || Array.isArray(args.portfolio)) {
-          throw new InvalidArgumentsError("portfolio must be an object mapping asset symbols to fractional weights (e.g. 0.5, -0.2)");
-        }
-        body.portfolio = args.portfolio;
+        body.portfolio = validatePortfolioMap(args.portfolio, "portfolio");
       }
       raw = await client.fetchWorldWhatIf(body);
       data = raw;
@@ -1257,10 +1308,7 @@ export async function callTool(client, name, args = {}) {
       break;
     }
     case "cohorra_world_xray": {
-      if (!args.portfolio || typeof args.portfolio !== "object" || Array.isArray(args.portfolio)) {
-        throw new InvalidArgumentsError('portfolio must be an object mapping market symbols to signed weights (e.g. {"BTC": 0.5, "ETH": 0.3})');
-      }
-      const body = { portfolio: args.portfolio };
+      const body = { portfolio: validatePortfolioMap(args.portfolio, "portfolio") };
       if (args.top_diversifiers !== undefined && args.top_diversifiers !== null) {
         if (typeof args.top_diversifiers !== "number" || !Number.isInteger(args.top_diversifiers) || args.top_diversifiers < 1 || args.top_diversifiers > 10) {
           throw new InvalidArgumentsError("top_diversifiers must be an integer between 1 and 10");
@@ -1272,10 +1320,7 @@ export async function callTool(client, name, args = {}) {
       break;
     }
     case "cohorra_world_hedge": {
-      if (!args.portfolio || typeof args.portfolio !== "object" || Array.isArray(args.portfolio)) {
-        throw new InvalidArgumentsError('portfolio must be an object mapping market symbols to signed weights (e.g. {"SOL": 0.6, "xyz:NVDA": 0.4})');
-      }
-      const body = { portfolio: args.portfolio };
+      const body = { portfolio: validatePortfolioMap(args.portfolio, "portfolio") };
       if (args.hedge_instruments !== undefined && args.hedge_instruments !== null) {
         if (!Array.isArray(args.hedge_instruments) || args.hedge_instruments.length === 0 || args.hedge_instruments.length > 16) {
           throw new InvalidArgumentsError("hedge_instruments must be a non-empty array of up to 16 market symbols");
@@ -1283,10 +1328,7 @@ export async function callTool(client, name, args = {}) {
         body.hedge_instruments = args.hedge_instruments.map((sym) => normalizeCoin(sym));
       }
       if (args.prev_hedge_weights !== undefined && args.prev_hedge_weights !== null) {
-        if (typeof args.prev_hedge_weights !== "object" || Array.isArray(args.prev_hedge_weights)) {
-          throw new InvalidArgumentsError("prev_hedge_weights must be an object mapping market symbols to finite weights");
-        }
-        body.prev_hedge_weights = args.prev_hedge_weights;
+        body.prev_hedge_weights = validatePortfolioMap(args.prev_hedge_weights, "prev_hedge_weights", { allowEmpty: true });
       }
       if (args.ema_w !== undefined && args.ema_w !== null) {
         if (typeof args.ema_w !== "number" || !Number.isFinite(args.ema_w) || args.ema_w < 0 || args.ema_w >= 1) {

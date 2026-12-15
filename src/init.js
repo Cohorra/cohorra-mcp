@@ -5,12 +5,17 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { validateApiUrl } from "./client.js";
+import { MAX_RESPONSE_BYTES, isCustomUrlAllowed, readResponseTextCapped, validateApiUrl } from "./client.js";
 import { PACKAGE_VERSION } from "./update.js";
 
 export const DEFAULT_API_URL = "https://edge.cohorra.com";
 export const VALID_CLIENTS = ["all", "claude-desktop", "claude-code", "cursor", "codex", "omp"];
 const API_KEY_SHAPE = /^ck_live_[A-Za-z0-9_-]{32,64}$/;
+
+export function normalizeInitUrl(raw, { allowCustomUrl = false } = {}) {
+  const validated = validateApiUrl(raw, { allowCustomUrl });
+  return validated.replace(/\/v1\/data\/mcp$/i, "").replace(/\/+$/, "");
+}
 
 export class InitAbortedError extends Error {
   constructor(message = "Cancelled by user") {
@@ -22,10 +27,13 @@ export class InitAbortedError extends Error {
 
 export function parseInitArgs(argv, env = process.env) {
   const opts = {
-    key: env.COHORRA_API_KEY || "",
+    key: String(env.COHORRA_API_KEY ?? "").trim(),
     keyExplicit: false,
+    keyViaArgv: false,
+    keyStdin: false,
     client: "all",
     url: env.COHORRA_API_URL || DEFAULT_API_URL,
+    allowCustomUrl: isCustomUrlAllowed(env),
     dryRun: false,
     nonInteractive: false,
     skipVerify: false,
@@ -37,9 +45,14 @@ export function parseInitArgs(argv, env = process.env) {
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--non-interactive" || a === "-y") opts.nonInteractive = true;
     else if (a === "--no-verify") opts.skipVerify = true;
-    else if (a === "--key") {
-      opts.key = argv[++i] ?? "";
+    else if (a === "--allow-custom-url") opts.allowCustomUrl = true;
+    else if (a === "--key-stdin") {
+      opts.keyStdin = true;
       opts.keyExplicit = true;
+    } else if (a === "--key") {
+      opts.key = String(argv[++i] ?? "").trim();
+      opts.keyExplicit = true;
+      opts.keyViaArgv = true;
     } else if (a === "--client") {
       opts.client = (argv[++i] ?? "").trim().toLowerCase();
     } else if (a === "--url") {
@@ -48,11 +61,14 @@ export function parseInitArgs(argv, env = process.env) {
       throw new Error(`Unknown init argument: ${a}`);
     }
   }
+  if (opts.keyViaArgv && opts.keyStdin) {
+    throw new Error("Cannot combine --key and --key-stdin");
+  }
   if (!VALID_CLIENTS.includes(opts.client)) {
     throw new Error(`--client must be one of: ${VALID_CLIENTS.join(", ")}`);
   }
-  opts.url = validateApiUrl(opts.url);
-  if (opts.key && !API_KEY_SHAPE.test(opts.key)) {
+  opts.url = normalizeInitUrl(opts.url, { allowCustomUrl: opts.allowCustomUrl });
+  if (!opts.keyStdin && opts.key && !API_KEY_SHAPE.test(opts.key)) {
     throw new Error("Invalid API key format (expected ck_live_... or empty for keyless 24h-delayed Free tier)");
   }
   return opts;
@@ -131,8 +147,9 @@ function buildJsonEntry(format, { url, key }) {
 
 export function mergeJsonConfig(existingText, format, { url, key }) {
   let parsed = {};
-  if (existingText && existingText.trim().length > 0) {
-    const raw = JSON.parse(existingText);
+  const cleaned = existingText ? existingText.replace(/^\uFEFF/, "") : "";
+  if (cleaned.trim().length > 0) {
+    const raw = JSON.parse(cleaned);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       throw new Error("Existing JSON config must be a JSON object");
     }
@@ -316,7 +333,7 @@ function isCohorraMcpPath(pathSegments) {
 
 export function mergeCodexToml(existingText, { url, key }) {
   const mcpUrl = `${url}/v1/data/mcp`;
-  const lines = (existingText || "").replace(/\r\n/g, "\n").split("\n");
+  const lines = (existingText || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
   const kept = [];
   let currentTable = [];
   let skippingTable = false;
@@ -389,11 +406,16 @@ export function prepareConfigUpdate(target, { url, key }) {
     existingText,
     nextText,
     changed: nextText !== existingText,
+    hasKey: Boolean(key),
   };
 }
 
-export function commitConfigUpdate(plan, { dryRun = false, now = new Date(), platform = process.platform } = {}) {
+export function commitConfigUpdate(
+  plan,
+  { dryRun = false, now = new Date(), platform = process.platform, hasKey = undefined } = {},
+) {
   const { target, existed, existingText, nextText, changed } = plan;
+  const keyPresent = hasKey !== undefined ? Boolean(hasKey) : Boolean(plan.hasKey);
   let backupPath = null;
 
   if (!dryRun && changed) {
@@ -417,6 +439,8 @@ export function commitConfigUpdate(plan, { dryRun = false, now = new Date(), pla
       }
       throw err;
     }
+  } else if (!dryRun && keyPresent && (existed || existsSync(target.configPath))) {
+    ensurePrivateMode(target.configPath, platform);
   }
 
   return {
@@ -470,7 +494,12 @@ export async function promptMaskedKey({ input = process.stdin, output = process.
         settled = true;
         cleanup();
         output.write("\n");
-        reject(new InitAbortedError("Cancelled (EOF)"));
+        const trimmed = buf.trim();
+        if (trimmed.length > 0) {
+          resolve(trimmed);
+        } else {
+          reject(new InitAbortedError("Cancelled (EOF)"));
+        }
       };
       input.on("data", onData);
       input.once("end", onEnd);
@@ -533,28 +562,95 @@ export async function promptMaskedKey({ input = process.stdin, output = process.
   });
 }
 
-export async function verifyConnection({ url, key, fetchImpl = globalThis.fetch, timeoutMs = 4000 }) {
-  const endpoint = key ? `${url}/v1/data/hl/levels?coin=BTC&hours=1` : `${url}/v1/data/scorecard`;
+export async function readKeyFromStdin({ input = process.stdin } = {}) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let buf = "";
+    const cleanup = () => {
+      input.off("data", onData);
+      input.off("end", onEnd);
+      input.pause?.();
+    };
+    const onData = (chunk) => {
+      if (settled) return;
+      const s = chunk.toString("utf8");
+      if (s.includes("\u0003") || s.includes("\u0004")) {
+        settled = true;
+        cleanup();
+        reject(new InitAbortedError("Cancelled by user"));
+        return;
+      }
+      buf += s;
+      const nl = buf.search(/[\r\n]/);
+      if (nl !== -1) {
+        settled = true;
+        cleanup();
+        resolve(buf.slice(0, nl).trim());
+      }
+    };
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(buf.trim());
+    };
+    input.on("data", onData);
+    input.once("end", onEnd);
+    input.resume?.();
+  });
+}
+
+export async function verifyConnection({
+  url,
+  key,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 4000,
+  allowCustomUrl = false,
+  maxResponseBytes = MAX_RESPONSE_BYTES,
+}) {
+  const cleanUrl = normalizeInitUrl(url, { allowCustomUrl });
+  const cleanKey = String(key ?? "").trim();
+  const endpoint = cleanKey ? `${cleanUrl}/v1/data/hl/levels?coin=BTC&hours=1` : `${cleanUrl}/v1/data/scorecard`;
   const headers = { accept: "application/json", "user-agent": `cohorra-mcp-init/${PACKAGE_VERSION}` };
-  if (key) headers.authorization = `Bearer ${key}`;
+  if (cleanKey) headers.authorization = `Bearer ${cleanKey}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(endpoint, { method: "GET", headers, signal: controller.signal });
-    const tier = res.headers?.get?.("x-cohorra-tier") || (key ? "authenticated" : "free");
-    const delay = res.headers?.get?.("x-cohorra-delay-hours") || (key ? "0" : "24");
-    let body = null;
+    const res = await fetchImpl(endpoint, {
+      method: "GET",
+      headers,
+      signal: controller.signal,
+      redirect: "error",
+    });
+    const tier = res.headers?.get?.("x-cohorra-tier") || (cleanKey ? "authenticated" : "free");
+    const delay = res.headers?.get?.("x-cohorra-delay-hours") || (cleanKey ? "0" : "24");
+    let text = "";
     try {
-      body = await res.json();
-    } catch {
-      body = null;
+      text = await readResponseTextCapped(res, maxResponseBytes);
+    } catch (capErr) {
+      return {
+        ok: false,
+        status: capErr?.status ?? 502,
+        tier: cleanKey ? "unknown" : "free",
+        delayHours: cleanKey ? 0 : 24,
+        error: capErr?.message ?? String(capErr),
+        endpoint,
+      };
+    }
+    let body = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = null;
+      }
     }
     return {
       ok: res.ok,
       status: res.status,
-      tier: key ? tier : "free",
-      delayHours: key ? Number(delay) || 0 : 24,
+      tier: cleanKey ? tier : "free",
+      delayHours: cleanKey ? Number(delay) || 0 : 24,
       scorecardStatus: body?.status ?? null,
       endpoint,
     };
@@ -562,8 +658,8 @@ export async function verifyConnection({ url, key, fetchImpl = globalThis.fetch,
     return {
       ok: false,
       status: null,
-      tier: key ? "unknown" : "free",
-      delayHours: key ? 0 : 24,
+      tier: cleanKey ? "unknown" : "free",
+      delayHours: cleanKey ? 0 : 24,
       error: err?.name === "AbortError" ? "timeout" : err?.message ?? String(err),
       endpoint,
     };
@@ -578,9 +674,11 @@ Usage:
   npx -y @cohorra/mcp@latest init [options]
 
 Options:
-  --key <key>            Cohorra API key (ck_live_...); omit for keyless 24h-delayed Free tier
+  --key-stdin            Read Cohorra API key (ck_live_...) from stdin (safer than argv)
+  --key <key>            [deprecated] Cohorra API key via argv (prefer COHORRA_API_KEY, prompt, or --key-stdin)
   --client <name>        Target client: all (default), claude-desktop, claude-code, cursor, codex, omp
   --url <url>            Cohorra Data API base URL (default: ${DEFAULT_API_URL})
+  --allow-custom-url     Opt in to a custom HTTPS --url outside ${DEFAULT_API_URL} / loopback
   --dry-run              Show planned config updates without writing files
   --non-interactive, -y  Do not prompt for an API key
   --no-verify            Skip the live connection verification check
@@ -595,6 +693,7 @@ export async function runInit(
     env = process.env,
     input = process.stdin,
     output = process.stdout,
+    stderr = process.stderr,
     fetchImpl = globalThis.fetch,
     now = new Date(),
   } = {},
@@ -602,17 +701,39 @@ export async function runInit(
   const opts = parseInitArgs(argv, env);
   if (opts.help) {
     output.write(INIT_HELP);
-    return { exitCode: 0, results: [], verification: null };
+    return { exitCode: 0, results: [], errors: [], verification: null };
+  }
+
+  if (opts.keyViaArgv) {
+    stderr.write(
+      "Warning: passing --key via command-line arguments is deprecated because it can expose your API key in process lists and shell history. Prefer COHORRA_API_KEY, the interactive prompt, or --key-stdin.\n",
+    );
   }
 
   let apiKey = opts.key;
-  if (!opts.nonInteractive && !opts.keyExplicit && !apiKey) {
+  if (opts.keyStdin) {
+    try {
+      apiKey = await readKeyFromStdin({ input });
+    } catch (err) {
+      if (err instanceof InitAbortedError) {
+        output.write("Cancelled — no files were modified.\n");
+        return { exitCode: 130, aborted: true, results: [], errors: [], verification: null };
+      }
+      throw err;
+    }
+    if (!apiKey) {
+      throw new Error("No API key received on stdin (--key-stdin)");
+    }
+    if (!API_KEY_SHAPE.test(apiKey)) {
+      throw new Error("Invalid API key format (expected ck_live_... or empty for keyless 24h-delayed Free tier)");
+    }
+  } else if (!opts.nonInteractive && !opts.keyExplicit && !apiKey) {
     try {
       apiKey = await promptMaskedKey({ input, output });
     } catch (err) {
       if (err instanceof InitAbortedError) {
         output.write("Cancelled — no files were modified.\n");
-        return { exitCode: 130, aborted: true, results: [], verification: null };
+        return { exitCode: 130, aborted: true, results: [], errors: [], verification: null };
       }
       throw err;
     }
@@ -628,11 +749,47 @@ export async function runInit(
       `No installed MCP client configs detected under ${homeDir}.\n` +
         `Specify one explicitly with --client <claude-desktop|claude-code|cursor|codex|omp>.\n`,
     );
-    return { exitCode: 0, results: [], verification: null };
+    return { exitCode: 0, results: [], errors: [], verification: null };
   }
 
-  // Pre-validate and prepare all selected targets in memory before modifying any file on disk.
-  const plans = selected.map((target) => prepareConfigUpdate(target, { url: opts.url, key: apiKey }));
+  // Verify connection BEFORE writing a key to client configs (unless --no-verify is passed).
+  let verification = null;
+  if (!opts.skipVerify) {
+    verification = await verifyConnection({
+      url: opts.url,
+      key: apiKey,
+      fetchImpl,
+      allowCustomUrl: opts.allowCustomUrl,
+    });
+    if (apiKey && verification.status === 401) {
+      stderr.write(
+        `Authentication failed (${verification.endpoint}): HTTP 401 — API key is invalid or revoked. No client configs were modified.\n`,
+      );
+      return { exitCode: 1, results: [], errors: [], verification };
+    }
+  }
+
+  // Prepare selected targets. Under --client all, report per-client parse errors cleanly without aborting valid clients.
+  const plans = [];
+  const errors = [];
+  if (opts.client === "all") {
+    for (const target of selected) {
+      try {
+        plans.push(prepareConfigUpdate(target, { url: opts.url, key: apiKey }));
+      } catch (err) {
+        const message = err?.message ?? String(err);
+        errors.push({ id: target.id, label: target.label, configPath: target.configPath, error: message });
+        stderr.write(`[${target.label}] skipped (parse error): ${message}\n`);
+      }
+    }
+    if (plans.length === 0 && errors.length > 0) {
+      return { exitCode: 1, results: [], errors, verification };
+    }
+  } else {
+    for (const target of selected) {
+      plans.push(prepareConfigUpdate(target, { url: opts.url, key: apiKey }));
+    }
+  }
 
   const results = [];
   for (const plan of plans) {
@@ -652,9 +809,7 @@ export async function runInit(
   const authLabel = apiKey ? "API key configured (0600 permissions)" : "keyless 24h-delayed Free tier";
   output.write(`Mode: ${authLabel}\n`);
 
-  let verification = null;
-  if (!opts.skipVerify) {
-    verification = await verifyConnection({ url: opts.url, key: apiKey, fetchImpl });
+  if (verification) {
     if (verification.ok) {
       if (!apiKey) {
         output.write(
@@ -676,5 +831,5 @@ export async function runInit(
     }
   }
 
-  return { exitCode: 0, results, verification };
+  return { exitCode: 0, results, errors, verification };
 }

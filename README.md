@@ -10,12 +10,18 @@ Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installe
 npx -y @cohorra/mcp@latest init
 ```
 
-- Press **Enter** for keyless Free access (`$0`, `30/min keyless`, `60/min Free key`) — includes **24h-delayed whole-chain levels & positioning** (360+ main & HIP-3 perps), a **24h-delayed `BTC` & `ETH` preview** across the 13 forecast, options, execution, regime, World 2h fan, and cross-venue tools (omitting `coin` on optional-`coin` endpoints returns the `BTC`/`ETH` preview subset), and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://suite.cohorra.com/data/keys for live **7-Day Live Pass (`$19` once)**, **Builder (`$49/mo` Founding Launch, list `$79/mo`, personal non-commercial license)**, or **Scale (`$129/mo` Founding Launch, list `$199/mo`, commercial internal license)** coverage (updated every 3–10 min for live models/book/DEX/CEX, 5m for World 2h, 10m for `cohorra_hl_order_cost`, 30m for `cohorra_scorecard` & `cohorra_hl_wallet_groups`, hourly for funding forecasts, and daily batch (morning + midday ET refresh) for hourly chain levels).
+- Press **Enter** for keyless Free access (`$0`, `30/min keyless`, `60/min Free key`) — includes **24h-delayed whole-chain levels & positioning** (360+ main & HIP-3 perps), a **24h-delayed `BTC` & `ETH` preview** across the 13 forecast, options, execution, regime, World 2h fan, and cross-venue tools (omitting `coin` on optional-`coin` endpoints returns the `BTC`/`ETH` preview subset), and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://suite.cohorra.com/data/keys for live **7-Day Live Pass (`$19` once)**, **Builder (`$49/mo` Founding Launch, list `$79/mo`, personal non-commercial license)**, or **Scale (`$129/mo` Founding Launch, list `$199/mo`, commercial internal license)** coverage (updated every 3–10 min for live models/book/DEX/CEX, 5m for World 2h, 10m for `cohorra_hl_order_cost`, 30m for `cohorra_scorecard` & `cohorra_hl_wallet_groups`, hourly for funding forecasts, and nightly (`~5:30 AM ET`) batch refresh for hourly chain levels).
 - Live Interactive API Playground: https://cohorra.com/data#playground · Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
 - Auto-detects and configures **Claude Desktop** (`npx -y @cohorra/mcp@latest` so restarts auto-update to new releases), **Claude Code**, **Cursor**, **`omp`**, and **Codex** (direct hosted HTTP MCP for instant updates), backing up every modified file first and setting `0600` permissions on Unix.
-- Runs a live connection check right after writing config.
+- Verifies your API key before writing config (refuses to write on HTTP `401`; continues with a warning if offline).
 
-Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor|codex|omp>`, `--url <https://edge.cohorra.com>`, `--dry-run`, `--non-interactive`.
+For non-interactive setup with an API key, pass it via environment variable or stdin (or use the interactive prompt) so it stays out of shell history and process lists:
+
+```bash
+COHORRA_API_KEY=ck_live_... npx -y @cohorra/mcp@latest init --non-interactive
+```
+
+Options: `--key-stdin`, `--client <all|claude-desktop|claude-code|cursor|codex|omp>`, `--url <https://edge.cohorra.com>`, `--allow-custom-url`, `--dry-run`, `--non-interactive`, `--no-verify`.
 
 ## Remote MCP (Zero Local Install)
 
@@ -51,9 +57,9 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 
 **Two distinct 14-coin lists:** `cohorra_hl_flow_regime`, `cohorra_hl_fill_forecast`, and `cohorra_regime_state` cover `AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC`; `cohorra_hl_cascade` and `cohorra_cex_context` cover `AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC`.
 
-**Refresh Cadence:** Updated every 3–10 min for live models/book/DEX/CEX (`5m` for World 2h, `10m` for `cohorra_hl_order_cost`); every 30m for `cohorra_scorecard` and `cohorra_hl_wallet_groups`; hourly for funding forecasts; daily batch (morning + midday ET refresh) for hourly chain levels (`cohorra_hl_levels` / `cohorra_hl_positioning`). Builder also receives 24h-delayed `BTC`/`ETH` previews on Scale-only endpoints (`cohorra_cex_context` and multi-venue/spreads on `cohorra_funding_forecast`). Always inspect `as_of` and `delay_hours`.
+**Refresh Cadence:** Updated every 3–10 min for live models/book/DEX/CEX (`5m` for World 2h, `10m` for `cohorra_hl_order_cost`); every 30m for `cohorra_scorecard` and `cohorra_hl_wallet_groups`; hourly for funding forecasts; nightly (`~5:30 AM ET`) batch refresh for hourly chain levels (`cohorra_hl_levels` / `cohorra_hl_positioning`). Builder also receives 24h-delayed `BTC`/`ETH` previews on Scale-only endpoints (`cohorra_cex_context` and multi-venue/spreads on `cohorra_funding_forecast`). Always inspect `as_of` and `delay_hours`.
 
-**Rate Limits & Free Preview Scope:** `30/min keyless`, `60/min Free key`, `120/min Builder`, `600/min Scale`. Keyless and Free-key access covers 16 of 20 tools (`cohorra_world_what_if` & `cohorra_world_brief` require Builder+; `cohorra_world_xray` & `cohorra_world_hedge` require Scale); omitting `coin` on optional-`coin` preview endpoints on Free/keyless (and Builder for `cohorra_cex_context`) returns the 24h-delayed `BTC` & `ETH` preview subset, while requesting a paid altcoin returns `403 plan`. Newly added or restarted feeds return `503 warming_delayed_preview` until 24h of delayed-preview snapshot history has accumulated.
+**Rate Limits & Free Preview Scope:** `30/min keyless`, `60/min Free key`, `120/min Builder`, `600/min Scale`. Keyless and Free-key access covers 16 of 20 tools (`cohorra_world_what_if` & `cohorra_world_brief` require Builder+; `cohorra_world_xray` & `cohorra_world_hedge` require Scale); omitting `coin` on optional-`coin` preview endpoints on Free/keyless (and Builder for `cohorra_cex_context`) returns the 24h-delayed `BTC` & `ETH` preview subset, while requesting a paid altcoin returns `403 plan`. Newly added or restarted feeds return `503 delayed_preview_unavailable` (`state: warming_delayed_preview`) until 24h of delayed-preview snapshot history has accumulated.
 
 ## Pricing & Licensing
 
@@ -62,7 +68,7 @@ Options: `--key <ck_live_...>`, `--client <all|claude-desktop|claude-code|cursor
 - **Builder (`$49/mo` Founding Launch rate; list `$79/mo`):** First 25 seats, locked for life while active; `120/min`; **personal, non-commercial license only**.
 - **Scale (`$129/mo` Founding Launch rate; list `$199/mo`):** First 15 seats, locked for life while active; `600/min`; **commercial internal license**; `Series v1` Parquet archive included on yearly plans or after the 2nd monthly billing cycle.
 - **Parquet Archive Packs:** `Series v1` (`$149` once, or `$99` checkout add-on) and `Full v1` (`$499` once, includes 30 days of live Builder API).
-- **Enterprise / Commercial Weights:** Custom feeds and commercial weight licensing from `$750/mo` via https://cohorra.com/data#enterprise or `sales@cohorra.com`.
+- **Enterprise / Commercial Weights:** Custom feeds and commercial weight licensing from `$750/mo` via https://cohorra.com/data#enterprise or `contact@cohorra.com`.
 
 Full plan details at https://cohorra.com/data and API terms at https://cohorra.com/legal/terms.
 
@@ -70,9 +76,10 @@ Full plan details at https://cohorra.com/data and API terms at https://cohorra.c
 
 | Environment Variable | Default | Purpose |
 |---|---|---|
-| `COHORRA_API_URL` | `https://edge.cohorra.com` | Base URL for `/v1/data/*` |
+| `COHORRA_API_URL` | `https://edge.cohorra.com` | Base URL for `/v1/data/*` (restricted to `https://edge.cohorra.com` and loopback unless opted in) |
+| `COHORRA_ALLOW_CUSTOM_URL` | *(unset)* | Set to `1` to opt in to a custom HTTPS `COHORRA_API_URL` outside `https://edge.cohorra.com` and loopback |
 | `COHORRA_API_KEY` | *(empty — keyless 24h-delayed Free)* | API key from https://suite.cohorra.com/data/keys for live endpoints |
-| `COHORRA_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable the non-blocking startup check for newer `@cohorra/mcp` releases |
+| `COHORRA_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable both the startup npm check and response-header update notices |
 
 ## Offline Fixtures Mode
 

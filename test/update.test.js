@@ -298,13 +298,36 @@ test("COHORRA_NO_UPDATE_CHECK=1, checkUpdates: false, and fixtures mode skip bac
   assert.equal(await fixturesClient.startBackgroundUpdateCheck(), null);
 
   assert.equal(fetchCalls, 0);
+
+  // COHORRA_NO_UPDATE_CHECK=1 also suppresses header-triggered nags via recordLatest().
+  const suppressedStderr = captureStream();
+  const suppressedClient = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ product: "cohorra_scorecard", status: "ok", models: {} }), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "x-cohorra-mcp-latest": "9.9.9",
+        },
+      }),
+    cacheEnabled: false,
+    currentVersion: "0.3.12",
+    stderr: suppressedStderr,
+    env: { COHORRA_NO_UPDATE_CHECK: "1" },
+  });
+  assert.equal(suppressedClient.updateNotifier.recordLatest("9.9.9"), false);
+  const res = await callTool(suppressedClient, "cohorra_scorecard", {});
+  assert.ok(!res.content[0].text.includes("Note: @cohorra/mcp"));
+  assert.equal(suppressedStderr.text(), "");
 });
 
 test("version metadata matches across package.json, server.json, SERVER_INFO, and bare --version output", async () => {
   const pkg = JSON.parse(readFileSync(path.join(PKG_ROOT, "package.json"), "utf8"));
   const srv = JSON.parse(readFileSync(path.join(PKG_ROOT, "server.json"), "utf8"));
 
-  assert.equal(PACKAGE_VERSION, "0.3.11");
+  assert.equal(PACKAGE_VERSION, "0.3.12");
   assert.equal(SERVER_VERSION, PACKAGE_VERSION);
   assert.equal(SERVER_INFO.version, PACKAGE_VERSION);
   assert.equal(pkg.version, PACKAGE_VERSION);
@@ -318,6 +341,6 @@ test("version metadata matches across package.json, server.json, SERVER_INFO, an
 
   const help = await runCli(["--help"]);
   assert.equal(help.code, 0);
-  assert.match(help.stdout, /cohorra-mcp v0\.3\.11/);
+  assert.match(help.stdout, /cohorra-mcp v0\.3\.12/);
   assert.equal(help.stderr, "");
 });

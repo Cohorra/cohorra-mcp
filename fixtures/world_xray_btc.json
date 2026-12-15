@@ -1,6 +1,6 @@
 {
-  "access": "scale",
   "product": "cohorra_world_xray",
+  "access": "scale",
   "as_of": "2026-12-02T12:40:00Z",
   "origin_ts_s": 1796215200,
   "origin_ts_utc": "2026-12-02T12:40:00Z",
@@ -18,24 +18,85 @@
   "market_absorption_ratio_pct": 71.0,
   "market_top1_factor_share": 0.44,
   "portfolio_vol_pct": 1.32,
-  "var95_pct": -2.14,
-  "es95_pct": -2.92,
+  "var95_pct": 2.14,
+  "es95_pct": 2.92,
   "euler_check": {
-    "component_es95_sum_pct": -2.92,
+    "component_es95_sum_pct": 2.92,
     "es95_residual_pct": 0.0,
     "component_vol_sum_pct": 1.32,
     "vol_residual_pct": 0.0
   },
   "positions": [
-    { "symbol": "BTC", "weight": 0.5, "component_es95_pct": -1.41, "component_vol_pct": 0.64 },
-    { "symbol": "ETH", "weight": 0.3, "component_es95_pct": -1.01, "component_vol_pct": 0.45 },
-    { "symbol": "xyz:NVDA", "weight": 0.2, "component_es95_pct": -0.5, "component_vol_pct": 0.23 }
+    {
+      "symbol": "BTC",
+      "group": "crypto_major",
+      "weight": 0.5,
+      "marginal_es95_pct": 2.82,
+      "component_es95_pct": 1.41,
+      "component_es95_share": 0.4829,
+      "marginal_vol_pct": 1.28,
+      "component_vol_pct": 0.64,
+      "component_vol_share": 0.4848
+    },
+    {
+      "symbol": "ETH",
+      "group": "crypto_major",
+      "weight": 0.3,
+      "marginal_es95_pct": 3.3667,
+      "component_es95_pct": 1.01,
+      "component_es95_share": 0.3459,
+      "marginal_vol_pct": 1.5,
+      "component_vol_pct": 0.45,
+      "component_vol_share": 0.3409
+    },
+    {
+      "symbol": "NVDA",
+      "group": "hip3_equity",
+      "weight": 0.2,
+      "marginal_es95_pct": 2.5,
+      "component_es95_pct": 0.5,
+      "component_es95_share": 0.1712,
+      "marginal_vol_pct": 1.15,
+      "component_vol_pct": 0.23,
+      "component_vol_share": 0.1742
+    }
   ],
   "top_diversifiers": [
-    { "symbol": "xyz:GOLD", "es95_improvement_bp": 24.1, "var95_improvement_bp": 18.4 },
-    { "symbol": "xyz:SP500", "es95_improvement_bp": 12.6, "var95_improvement_bp": 9.2 }
+    {
+      "symbol": "GOLD",
+      "group": "hip3_commodity",
+      "marginal_es95_pct": -0.42,
+      "marginal_es95_per_vol": -0.7,
+      "corr_to_portfolio": -0.12,
+      "asset_vol_pct": 0.6,
+      "es95_delta_5pct_realloc_pct": -0.241
+    },
+    {
+      "symbol": "SP500",
+      "group": "hip3_index",
+      "marginal_es95_pct": 0.68,
+      "marginal_es95_per_vol": 1.2364,
+      "corr_to_portfolio": 0.29,
+      "asset_vol_pct": 0.55,
+      "es95_delta_5pct_realloc_pct": -0.126
+    },
+    {
+      "symbol": "SILVER",
+      "group": "hip3_commodity",
+      "marginal_es95_pct": 0.15,
+      "marginal_es95_per_vol": 0.1705,
+      "corr_to_portfolio": 0.04,
+      "asset_vol_pct": 0.88,
+      "es95_delta_5pct_realloc_pct": -0.118
+    }
   ],
+  "freshness": {
+    "status": "fixture",
+    "stale": false,
+    "age_s": 0,
+    "words": "Offline sample fixture."
+  },
+  "elapsed_ms": 0,
   "state": "fixture",
-  "sample_fixture": true,
-  "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." }
+  "sample_fixture": true
 }
