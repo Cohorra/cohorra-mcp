@@ -421,6 +421,91 @@ export const TOOL_SPECS = [
       required: ["shock_asset", "shock_pct"],
     },
   },
+  {
+    name: "cohorra_world_brief",
+    description:
+      "Deterministic live World 2h cross-asset Risk Brief across 58 Hyperliquid crypto + HIP-3 equities/macro markets: symmetric 2-block Shapley variance drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), 20-metric Historical Stress Twin matching (6 curated stress archetypes), correlation regime, and ensemble Conviction Radar when present. Live on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo) & Founding Scale ($129/mo launch rate, list $199/mo).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coin: {
+          type: "string",
+          default: "BTC",
+          description: "Anchor market for Shapley risk drivers and brief (58 covered markets, bare or xyz: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC).",
+        },
+      },
+    },
+  },
+  {
+    name: "cohorra_world_xray",
+    description:
+      "Portfolio Diversification X-Ray over 58-market joint 2h paths: true Meucci Effective Number of Bets (ENB), Choueifaty Diversification Ratio, Market Absorption Ratio, exact Acerbi-Tasche VaR95 & ES95 with Euler position risk contributions, and Top-3 funded 5% reallocation diversifiers. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        portfolio: {
+          type: "object",
+          description: 'Map of market symbol to signed portfolio weight (e.g. {"BTC": 0.5, "ETH": 0.3, "xyz:NVDA": 0.2}; max 32 positions, finite weights).',
+        },
+        top_diversifiers: {
+          type: "integer",
+          minimum: 1,
+          maximum: 10,
+          default: 3,
+          description: "Number of top funded diversifier candidates to evaluate (1-10, default 3).",
+        },
+      },
+      required: ["portfolio"],
+    },
+  },
+  {
+    name: "cohorra_world_hedge",
+    description:
+      "Minimum-variance & turnover-damped cross-asset hedge solver over 58-market joint 2h paths: optimal hedge weights across liquid instruments (default BTC, ETH, xyz:SP500, xyz:XYZ100, xyz:GOLD), optional EMA turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        portfolio: {
+          type: "object",
+          description: 'Map of market symbol to signed portfolio weight (e.g. {"SOL": 0.6, "xyz:NVDA": 0.4}; max 32 positions, finite weights).',
+        },
+        hedge_instruments: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional list of up to 16 covered markets to hedge with (defaults to BTC, ETH, xyz:SP500, xyz:XYZ100, xyz:GOLD).",
+        },
+        prev_hedge_weights: {
+          type: "object",
+          description: "Optional prior hedge weights map for EMA turnover damping and dropped-hedge exit fee accounting.",
+        },
+        ema_w: {
+          type: "number",
+          minimum: 0,
+          exclusiveMaximum: 1,
+          default: 0.5,
+          description: "Turnover damping weight in [0, 1) toward prev_hedge_weights (default 0.50).",
+        },
+        cost_tier: {
+          type: "string",
+          enum: ["pre_cost", "maker_low", "taker_real", "stress_10bp", "maker", "taker"],
+          default: "taker_real",
+          description: "Fee & spread cost tier (default taker_real).",
+        },
+        max_gross_hedge: {
+          type: "number",
+          exclusiveMinimum: 0,
+          description: "Optional cap on gross hedge weight sum (defaults to 3x portfolio gross exposure).",
+        },
+      },
+      required: ["portfolio"],
+    },
+  },
 ];
 
 export const PROMPT_SPECS = [
@@ -904,6 +989,26 @@ function summarize(toolName, data) {
       const nCont = Array.isArray(data.contagion_top) ? data.contagion_top.length : 0;
       return `World 2h What-If (${sym} under ${shocks}): conditioned 2h delta ${delta}, ${nCont} contagion mover(s)`;
     }
+    case "cohorra_world_brief": {
+      const sym = data.symbol ?? data.market_symbol ?? "—";
+      const summaryText = typeof data.summary_text === "string" && data.summary_text.trim() ? data.summary_text.trim() : "—";
+      return `World 2h Risk Brief (${sym}, origin ${data.origin_ts_utc ?? "—"}): ${summaryText}`;
+    }
+    case "cohorra_world_xray": {
+      const enb = isFiniteNum(data.effective_number_of_bets) ? data.effective_number_of_bets.toFixed(2) : "—";
+      const dr = isFiniteNum(data.diversification_ratio) ? data.diversification_ratio.toFixed(2) : "—";
+      const var95 = isFiniteNum(data.var_95_pct) ? `${data.var_95_pct}%` : "—";
+      const es95 = isFiniteNum(data.es_95_pct) ? `${data.es_95_pct}%` : "—";
+      return `World 2h Portfolio X-Ray: ENB ${enb}, DR ${dr}, 2h VaR95 ${var95}, ES95 ${es95}`;
+    }
+    case "cohorra_world_hedge": {
+      const legs = data.hedge_weights && typeof data.hedge_weights === "object"
+        ? Object.entries(data.hedge_weights).map(([k, v]) => `${k} ${isFiniteNum(v) ? (v > 0 ? `+${v}` : `${v}`) : "?"}`).join(", ")
+        : "—";
+      const volRed = isFiniteNum(data.vol_reduction_pct) ? `${data.vol_reduction_pct}%` : "—";
+      const cost = isFiniteNum(data.estimated_cost_bp) ? `${data.estimated_cost_bp} bp` : "—";
+      return `World 2h Hedge (${data.cost_tier ?? "taker_real"}): ${legs} | vol reduction ${volRed}, est cost ${cost}`;
+    }
     default:
       return JSON.stringify(data);
   }
@@ -1136,6 +1241,79 @@ export async function callTool(client, name, args = {}) {
         body.portfolio = args.portfolio;
       }
       raw = await client.fetchWorldWhatIf(body);
+      data = raw;
+      break;
+    }
+    case "cohorra_world_brief": {
+      const coin = args.coin ? normalizeCoin(args.coin) : "BTC";
+      raw = await client.fetchWorldBrief(coin);
+      data = raw;
+      break;
+    }
+    case "cohorra_world_xray": {
+      if (!args.portfolio || typeof args.portfolio !== "object" || Array.isArray(args.portfolio)) {
+        throw new InvalidArgumentsError('portfolio must be an object mapping market symbols to signed weights (e.g. {"BTC": 0.5, "ETH": 0.3})');
+      }
+      const body = { portfolio: args.portfolio };
+      if (args.top_diversifiers !== undefined && args.top_diversifiers !== null) {
+        if (typeof args.top_diversifiers === "boolean" || args.top_diversifiers === "") {
+          throw new InvalidArgumentsError("top_diversifiers must be an integer between 1 and 10");
+        }
+        const topDiv = Number(args.top_diversifiers);
+        if (!Number.isInteger(topDiv) || topDiv < 1 || topDiv > 10) {
+          throw new InvalidArgumentsError("top_diversifiers must be an integer between 1 and 10");
+        }
+        body.top_diversifiers = topDiv;
+      }
+      raw = await client.fetchWorldXray(body);
+      data = raw;
+      break;
+    }
+    case "cohorra_world_hedge": {
+      if (!args.portfolio || typeof args.portfolio !== "object" || Array.isArray(args.portfolio)) {
+        throw new InvalidArgumentsError('portfolio must be an object mapping market symbols to signed weights (e.g. {"SOL": 0.6, "xyz:NVDA": 0.4})');
+      }
+      const body = { portfolio: args.portfolio };
+      if (args.hedge_instruments !== undefined && args.hedge_instruments !== null) {
+        if (!Array.isArray(args.hedge_instruments) || args.hedge_instruments.length === 0 || args.hedge_instruments.length > 16) {
+          throw new InvalidArgumentsError("hedge_instruments must be a non-empty array of up to 16 market symbols");
+        }
+        body.hedge_instruments = args.hedge_instruments.map((sym) => normalizeCoin(sym));
+      }
+      if (args.prev_hedge_weights !== undefined && args.prev_hedge_weights !== null) {
+        if (typeof args.prev_hedge_weights !== "object" || Array.isArray(args.prev_hedge_weights)) {
+          throw new InvalidArgumentsError("prev_hedge_weights must be an object mapping market symbols to finite weights");
+        }
+        body.prev_hedge_weights = args.prev_hedge_weights;
+      }
+      if (args.ema_w !== undefined && args.ema_w !== null) {
+        if (typeof args.ema_w === "boolean" || args.ema_w === "") {
+          throw new InvalidArgumentsError("ema_w must be a finite number in [0, 1)");
+        }
+        const emaW = Number(args.ema_w);
+        if (!Number.isFinite(emaW) || emaW < 0 || emaW >= 1) {
+          throw new InvalidArgumentsError("ema_w must be a finite number in [0, 1)");
+        }
+        body.ema_w = emaW;
+      }
+      if (args.cost_tier !== undefined && args.cost_tier !== null) {
+        const tier = String(args.cost_tier).trim().toLowerCase();
+        if (!["pre_cost", "maker_low", "taker_real", "stress_10bp", "maker", "taker"].includes(tier)) {
+          throw new InvalidArgumentsError("cost_tier must be one of pre_cost, maker_low, taker_real, stress_10bp, maker, taker");
+        }
+        body.cost_tier = tier;
+      }
+      if (args.max_gross_hedge !== undefined && args.max_gross_hedge !== null) {
+        if (typeof args.max_gross_hedge === "boolean" || args.max_gross_hedge === "") {
+          throw new InvalidArgumentsError("max_gross_hedge must be a positive finite number");
+        }
+        const cap = Number(args.max_gross_hedge);
+        if (!Number.isFinite(cap) || cap <= 0) {
+          throw new InvalidArgumentsError("max_gross_hedge must be a positive finite number");
+        }
+        body.max_gross_hedge = cap;
+      }
+      raw = await client.fetchWorldHedge(body);
       data = raw;
       break;
     }

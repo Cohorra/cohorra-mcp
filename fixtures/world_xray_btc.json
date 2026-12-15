@@ -1,0 +1,25 @@
+{
+  "schema": "world-xray/1",
+  "access": "scale",
+  "product": "cohorra_world_xray",
+  "as_of": "2026-12-02T12:40:00Z",
+  "origin_ts_s": 1796215200,
+  "origin_ts_utc": "2026-12-02T12:40:00Z",
+  "effective_number_of_bets": 1.68,
+  "diversification_ratio": 1.24,
+  "absorption_ratio": 0.71,
+  "var_95_pct": -2.14,
+  "es_95_pct": -2.92,
+  "positions": [
+    { "symbol": "BTC", "weight": 0.5, "risk_contrib_pct": 48.2 },
+    { "symbol": "ETH", "weight": 0.3, "risk_contrib_pct": 34.6 },
+    { "symbol": "xyz:NVDA", "weight": 0.2, "risk_contrib_pct": 17.2 }
+  ],
+  "top_diversifiers": [
+    { "symbol": "xyz:GOLD", "var_95_reduction_bp": 18.4, "es_95_reduction_bp": 24.1 },
+    { "symbol": "xyz:SP500", "var_95_reduction_bp": 9.2, "es_95_reduction_bp": 12.6 }
+  ],
+  "state": "fixture",
+  "sample_fixture": true,
+  "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." }
+}

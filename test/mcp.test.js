@@ -126,7 +126,7 @@ test("cohorra_range summary prints tail bounds instead of fake 10% point probabi
   assert.match(low.content[0].text, /P\(>20000\) >= 90\.0% \(below q10 tail\)/);
 });
 
-test("all 17 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
+test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes", async () => {
   const client = new CohorraClient({ mode: "fixtures", fixturesDir: FIXTURES_DIR });
 
   const scorecard = await callTool(client, "cohorra_scorecard", {});
@@ -235,6 +235,29 @@ test("all 17 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(wwi.structuredContent.product, "cohorra_world_what_if");
   assert.equal(wwi.structuredContent.target_fan.symbol, "SOL");
   assert.match(wwi.content[0].text, /World 2h What-If \(SOL/);
+
+  const wbrief = await callTool(client, "cohorra_world_brief", { coin: "BTC" });
+  assert.equal(wbrief.structuredContent.product, "cohorra_world_brief");
+  assert.equal(wbrief.structuredContent.symbol, "BTC");
+  assert.match(wbrief.content[0].text, /World 2h Risk Brief \(BTC/);
+
+  const wxray = await callTool(client, "cohorra_world_xray", {
+    portfolio: { BTC: 0.5, ETH: 0.3, "xyz:NVDA": 0.2 },
+    top_diversifiers: 2,
+  });
+  assert.equal(wxray.structuredContent.product, "cohorra_world_xray");
+  assert.equal(wxray.structuredContent.effective_number_of_bets, 1.68);
+  assert.match(wxray.content[0].text, /World 2h Portfolio X-Ray: ENB 1\.68/);
+
+  const whedge = await callTool(client, "cohorra_world_hedge", {
+    portfolio: { SOL: 0.6, "xyz:NVDA": 0.4 },
+    hedge_instruments: ["BTC", "xyz:SP500"],
+    cost_tier: "taker_real",
+    ema_w: 0.5,
+  });
+  assert.equal(whedge.structuredContent.product, "cohorra_world_hedge");
+  assert.equal(whedge.structuredContent.vol_reduction_pct, 46.5);
+  assert.match(whedge.content[0].text, /World 2h Hedge \(taker_real\):/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -357,7 +380,7 @@ test("CohorraClient caches responses within TTL, deduplicates concurrent calls, 
   assert.equal(calls, 4);
 });
 
-test("stdio subprocess handles initialize instructions, tools/list, and all 17 tools/call requests", async () => {
+test("stdio subprocess handles initialize instructions, tools/list, and all 20 tools/call requests", async () => {
   const child = spawn(process.execPath, [BIN_PATH, "--fixtures", FIXTURES_DIR], {
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -383,6 +406,9 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 17 t
     { jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "cohorra_regime_state", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 18, method: "tools/call", params: { name: "cohorra_world_fan", arguments: { coin: "BTC" } } },
     { jsonrpc: "2.0", id: 19, method: "tools/call", params: { name: "cohorra_world_what_if", arguments: { coin: "SOL", shock_asset: "BTC", shock_pct: -8 } } },
+    { jsonrpc: "2.0", id: 20, method: "tools/call", params: { name: "cohorra_world_brief", arguments: { coin: "BTC" } } },
+    { jsonrpc: "2.0", id: 21, method: "tools/call", params: { name: "cohorra_world_xray", arguments: { portfolio: { BTC: 0.5, ETH: 0.5 } } } },
+    { jsonrpc: "2.0", id: 22, method: "tools/call", params: { name: "cohorra_world_hedge", arguments: { portfolio: { SOL: 0.6, "xyz:NVDA": 0.4 } } } },
   ];
 
   const stdoutPromise = new Promise((resolve, reject) => {
@@ -412,11 +438,11 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 17 t
     .split("\n")
     .map((l) => JSON.parse(l));
 
-  assert.equal(responses.length, 19);
+  assert.equal(responses.length, 22);
   assert.equal(responses[0].result.serverInfo.name, "cohorra-mcp");
   assert.equal(responses[0].result.instructions, SERVER_INSTRUCTIONS);
   assert.equal(responses[1].result.tools.length, TOOL_SPECS.length);
-  assert.equal(TOOL_SPECS.length, 17);
+  assert.equal(TOOL_SPECS.length, 20);
   for (let i = 2; i < responses.length; i++) {
     assert.equal(responses[i].error, undefined);
     assert.equal(responses[i].result.isError, undefined);
@@ -424,7 +450,7 @@ test("stdio subprocess handles initialize instructions, tools/list, and all 17 t
   }
 });
 
-test("all 17 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 6 built-in MCP prompts", async () => {
+test("all 20 tools expose readOnly/idempotent annotations, lean hours=1 defaults, compact JSON, and 6 built-in MCP prompts", async () => {
   for (const spec of TOOL_SPECS) {
     assert.equal(spec.annotations?.readOnlyHint, true, `${spec.name} readOnlyHint`);
     assert.equal(spec.annotations?.destructiveHint, false, `${spec.name} destructiveHint`);
@@ -2151,4 +2177,74 @@ test("pricing strings in SERVER_INSTRUCTIONS and TOOL_SPECS match Founding Launc
       `${spec.name} still lists stale Scale ($199/mo) without Founding rate`,
     );
   }
+});
+
+test("World brief, xray, and hedge tools route GET/POST payloads and validate arguments in API mode", async () => {
+  const seen = [];
+  const mockFetch = async (url, init) => {
+    seen.push({ url, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
+    if (url.includes("/v1/data/world/brief")) {
+      return new Response(JSON.stringify({ product: "cohorra_world_brief", symbol: "xyz:NVDA", summary_text: "Orderly macro mix" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.includes("/v1/data/world/xray")) {
+      return new Response(JSON.stringify({ product: "cohorra_world_xray", effective_number_of_bets: 2.1, diversification_ratio: 1.3, var_95_pct: -1.8, es_95_pct: -2.4 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ product: "cohorra_world_hedge", cost_tier: "maker_low", hedge_weights: { BTC: -0.5 }, vol_reduction_pct: 42, estimated_cost_bp: 2.1 }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const client = new CohorraClient({
+    mode: "api",
+    apiUrl: "https://edge.cohorra.com",
+    apiKey: "ck_live_test_key_0123456789abcdef0123456789abcdef",
+    fetchImpl: mockFetch,
+  });
+
+  const brief = await callTool(client, "cohorra_world_brief", { coin: "xyz:nvda" });
+  assert.equal(brief.structuredContent.symbol, "xyz:NVDA");
+  assert.equal(seen[0].method, "GET");
+  assert.equal(seen[0].url, "https://edge.cohorra.com/v1/data/world/brief?coin=xyz%3ANVDA");
+
+  const xray = await callTool(client, "cohorra_world_xray", {
+    portfolio: { BTC: 0.6, ETH: 0.4 },
+    top_diversifiers: 4,
+  });
+  assert.equal(xray.structuredContent.effective_number_of_bets, 2.1);
+  assert.equal(seen[1].method, "POST");
+  assert.equal(seen[1].url, "https://edge.cohorra.com/v1/data/world/xray");
+  assert.deepEqual(seen[1].body, { portfolio: { BTC: 0.6, ETH: 0.4 }, top_diversifiers: 4 });
+
+  const hedge = await callTool(client, "cohorra_world_hedge", {
+    portfolio: { SOL: 1.0 },
+    hedge_instruments: ["btc", "xyz:sp500"],
+    prev_hedge_weights: { BTC: -0.3 },
+    ema_w: 0.25,
+    cost_tier: "maker_low",
+    max_gross_hedge: 1.5,
+  });
+  assert.equal(hedge.structuredContent.vol_reduction_pct, 42);
+  assert.equal(seen[2].method, "POST");
+  assert.equal(seen[2].url, "https://edge.cohorra.com/v1/data/world/hedge");
+  assert.deepEqual(seen[2].body, {
+    portfolio: { SOL: 1.0 },
+    hedge_instruments: ["BTC", "xyz:SP500"],
+    prev_hedge_weights: { BTC: -0.3 },
+    ema_w: 0.25,
+    cost_tier: "maker_low",
+    max_gross_hedge: 1.5,
+  });
+
+  await assert.rejects(() => callTool(client, "cohorra_world_xray", { portfolio: ["BTC"] }), /portfolio must be an object/);
+  await assert.rejects(() => callTool(client, "cohorra_world_xray", { portfolio: { BTC: 1 }, top_diversifiers: 11 }), /top_diversifiers/);
+  await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, ema_w: 1 }), /ema_w/);
+  await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, cost_tier: "bogus" }), /cost_tier/);
+  await assert.rejects(() => callTool(client, "cohorra_world_hedge", { portfolio: { BTC: 1 }, max_gross_hedge: 0 }), /max_gross_hedge/);
 });

@@ -1,0 +1,36 @@
+{
+  "schema": "world-risk-brief/1",
+  "access": "builder",
+  "product": "cohorra_world_brief",
+  "as_of": "2026-12-02T12:40:00Z",
+  "origin_ts_s": 1796215200,
+  "origin_ts_utc": "2026-12-02T12:40:00Z",
+  "symbol": "BTC",
+  "market_symbol": "BTC",
+  "summary_text": "BTC 2h variance is 52% crypto-wide, 31% macro/equities, 17% idiosyncratic; correlation regime is orderly.",
+  "sentences": [
+    "BTC 2h variance is driven 52% by crypto-wide factor, 31% by macro/equities, and 17% by asset-specific risk.",
+    "Closest historical stress twin is orderly_expansion (distance 0.24)."
+  ],
+  "facts_packet": {
+    "anchor_symbol": "BTC",
+    "horizon": "2h"
+  },
+  "hallucination_check_passed": true,
+  "risk_drivers": {
+    "macro_equities_pct": 31.0,
+    "crypto_wide_pct": 52.0,
+    "asset_specific_pct": 17.0
+  },
+  "conviction": null,
+  "stress_twins": [
+    { "archetype": "orderly_expansion", "distance": 0.24 }
+  ],
+  "corr_regime": {
+    "state": "orderly",
+    "mean_abs_corr": 0.42
+  },
+  "state": "fixture",
+  "sample_fixture": true,
+  "freshness": { "status": "fixture", "stale": false, "age_s": 0, "words": "Offline sample fixture." }
+}

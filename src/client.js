@@ -523,4 +523,32 @@ export class CohorraClient {
       bodyPayload: payload,
     });
   }
+
+  async fetchWorldBrief(coin = "BTC") {
+    if (this.mode === "fixtures") {
+      return this._readCoinFixture("world_brief", coin || "BTC");
+    }
+    const qs = coin ? `?${new URLSearchParams({ coin })}` : "";
+    return this._getJson(`${this.apiUrl}/v1/data/world/brief${qs}`, this._apiHeaders(), 60_000);
+  }
+
+  async fetchWorldXray(payload = {}) {
+    if (this.mode === "fixtures") {
+      return this._readFixture("world_xray_btc.json");
+    }
+    return this._fetchJsonUncached(`${this.apiUrl}/v1/data/world/xray`, this._apiHeaders(), {
+      method: "POST",
+      bodyPayload: payload,
+    });
+  }
+
+  async fetchWorldHedge(payload = {}) {
+    if (this.mode === "fixtures") {
+      return this._readFixture("world_hedge_sol.json");
+    }
+    return this._fetchJsonUncached(`${this.apiUrl}/v1/data/world/hedge`, this._apiHeaders(), {
+      method: "POST",
+      bodyPayload: payload,
+    });
+  }
 }
