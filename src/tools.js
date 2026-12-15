@@ -27,7 +27,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_scorecard",
     description:
-      "Public live rolling verification scorecard across Cohorra's 5 graded live models (hl_cascade, range, hl_book_walls, hl_funding_forecast, hl_order_cost) plus experimental hl_wallet_groups (descriptive only, not graded): coverage, skill vs static baselines, and automatic circuit-breaker status (other tools report telemetry/regime outputs outside this scorecard). Call once per session before trusting model outputs. Works keyless (live).",
+      "Public live rolling verification scorecard across Cohorra's 6 graded live models (hl_cascade, range, hl_book_walls, hl_funding_forecast, hl_order_cost, world_2h) plus experimental hl_wallet_groups (descriptive only, not graded): coverage, skill vs static baselines, and automatic circuit-breaker status (other tools report telemetry/regime outputs outside this scorecard). Call once per session before trusting model outputs. Works keyless (live).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
