@@ -58,7 +58,7 @@ export const TOOL_SPECS = [
         as_of: {
           type: "string",
           description:
-            "Optional point-in-time cutoff (ISO-8601 UTC timestamp like 2026-11-30T12:00:00Z, or unix ms) to bound returned snapshots.",
+            "Optional point-in-time cutoff (ISO-8601 UTC timestamp like 2026-11-30T12:00:00Z, or 13-digit unix ms; 10-digit Unix seconds are rejected) to bound returned snapshots.",
         },
       },
       required: ["coin"],
@@ -160,7 +160,7 @@ export const TOOL_SPECS = [
         as_of: {
           type: "string",
           description:
-            "Optional point-in-time cutoff (ISO-8601 UTC timestamp like 2026-11-30T12:00:00Z, or unix ms) to bound returned snapshots.",
+            "Optional point-in-time cutoff (ISO-8601 UTC timestamp like 2026-11-30T12:00:00Z, or 13-digit unix ms; 10-digit Unix seconds are rejected) to bound returned snapshots.",
         },
       },
       required: ["coin"],
@@ -723,7 +723,25 @@ function fmtPct(v) {
   return isFiniteNum(v) ? `${v}%` : "—";
 }
 
-function summarize(toolName, data) {
+function fmtAgeClause(data) {
+  const parts = [];
+  if (isFiniteNum(data?.data_age_hours)) {
+    parts.push(`${data.data_age_hours}h old`);
+  } else if (isFiniteNum(data?.data_age_s)) {
+    if (data.data_age_s >= 3600) {
+      parts.push(`${Math.round((data.data_age_s / 3600) * 10) / 10}h old`);
+    } else if (data.data_age_s >= 60) {
+      parts.push(`${Math.round(data.data_age_s / 60)}m old`);
+    } else {
+      parts.push(`${Math.round(data.data_age_s)}s old`);
+    }
+  }
+  if (data?.refresh_cadence === "daily_batch") parts.push("daily batch");
+  if (data?.data_stale === true) parts.push("STALE");
+  return parts.length > 0 ? ` · ${parts.join(" · ")}` : "";
+}
+
+export function summarize(toolName, data) {
   switch (toolName) {
     case "cohorra_scorecard": {
       const models = data.models && typeof data.models === "object" ? data.models : {};
@@ -741,7 +759,7 @@ function summarize(toolName, data) {
       const w2Note = w2 > 0 ? ` (excludes ${w2} withheld band(s) <5 wallets)` : "";
       const w5Note = w5 > 0 ? ` (excludes ${w5} withheld band(s) <5 wallets)` : "";
       return [
-        `Hyperliquid liquidation levels for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}, mark ${mark ?? "—"})`,
+        `Hyperliquid liquidation levels for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}${fmtAgeClause(data)}, mark ${mark ?? "—"})`,
         `Near-mark <=2%: longs ${fmtUsd(near?.long_within_2pct_usd)} | shorts ${fmtUsd(near?.short_within_2pct_usd)}${w2Note}`,
         `Near-mark <=5%: longs ${fmtUsd(near?.long_within_5pct_usd)} | shorts ${fmtUsd(near?.short_within_5pct_usd)}${w5Note}`,
         `Ladder bands returned: ${data.ladder?.rows?.length ?? 0}; hourly snapshots: ${data.hours_returned ?? 0}`,
@@ -854,7 +872,7 @@ function summarize(toolName, data) {
           ? `Crowding split: ${fmtSharePct(c.long_share, 1)} long / ${fmtSharePct(c.short_share, 1)} short`
           : "Crowding split: —";
       return [
-        `Hyperliquid positioning for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}, mark ${latest?.mark_px ?? "—"})`,
+        `Hyperliquid positioning for ${data.coin ?? "—"} (as of ${data.as_of ?? "unknown"}${fmtAgeClause(data)}, mark ${latest?.mark_px ?? "—"})`,
         `Long: ${fmtUsd(latest?.long?.notional_usd)} (${latest?.long?.wallets ?? "—"} wallets, within 5%: ${fmtSharePct(latest?.long?.share_within_5pct, 2)})`,
         `Short: ${fmtUsd(latest?.short?.notional_usd)} (${latest?.short?.wallets ?? "—"} wallets, within 5%: ${fmtSharePct(latest?.short?.share_within_5pct, 2)})`,
         crowdingLine,
@@ -1368,8 +1386,19 @@ export async function callTool(client, name, args = {}) {
     if (typeof raw.tier === "string") data.tier = raw.tier;
     if (typeof raw.delayed === "boolean") data.delayed = raw.delayed;
     if (typeof raw.delay_hours === "number" && Number.isFinite(raw.delay_hours)) data.delay_hours = raw.delay_hours;
-    if (typeof raw.data_age_s === "number" && Number.isFinite(raw.data_age_s)) data.data_age_s = raw.data_age_s;
+    if (raw.data_age_s === null || (typeof raw.data_age_s === "number" && Number.isFinite(raw.data_age_s))) {
+      data.data_age_s = raw.data_age_s;
+    }
+    if (typeof raw.data_age_hours === "number" && Number.isFinite(raw.data_age_hours)) {
+      data.data_age_hours = raw.data_age_hours;
+    }
     if (typeof raw.data_stale === "boolean") data.data_stale = raw.data_stale;
+    if (typeof raw.stale_after_s === "number" && Number.isFinite(raw.stale_after_s)) {
+      data.stale_after_s = raw.stale_after_s;
+    }
+    if (typeof raw.refresh_cadence === "string") data.refresh_cadence = raw.refresh_cadence;
+    if (typeof raw.cadence === "string") data.cadence = raw.cadence;
+    if (typeof raw.requested_as_of === "string") data.requested_as_of = raw.requested_as_of;
     if (typeof raw.preview_scope === "string") data.preview_scope = raw.preview_scope;
     if (raw.field_notes && typeof raw.field_notes === "object") data.field_notes = raw.field_notes;
     if (raw.sample_fixture === true) data.sample_fixture = true;

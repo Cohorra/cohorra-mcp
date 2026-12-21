@@ -7,7 +7,15 @@ export {
   readResponseTextCapped,
   validateApiUrl,
 } from "./client.js";
-export { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt } from "./tools.js";
+export { PROMPT_SPECS, TOOL_SPECS, callTool, renderPrompt, summarize } from "./tools.js";
+export {
+  TOOL_ALIASES,
+  formatToolsList,
+  isCliSubcommand,
+  parseCliQueryArgs,
+  resolveToolName,
+  runCliQuery,
+} from "./cli.js";
 export {
   handleJsonRpc,
   serveStdio,
@@ -42,6 +50,7 @@ export {
   parseInitArgs,
   prepareConfigUpdate,
   promptMaskedKey,
+  promptYesNo,
   readKeyFromStdin,
   runInit,
   selectTargets,

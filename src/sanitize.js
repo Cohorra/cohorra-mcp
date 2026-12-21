@@ -15,23 +15,49 @@ const COIN_RE = /^(?:[A-Za-z0-9]{1,12}:)?[A-Za-z0-9]{1,20}$/;
 const HL_1000X_K_COINS = new Set(["KPEPE", "KSHIB", "KBONK", "KFLOKI", "KLUNC", "KNEIRO", "KDOGS"]);
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 
+const ISO_UTC_PARTS_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z$/;
+
 export function normalizeAsOf(raw) {
   if (raw === undefined || raw === null || raw === "") return "";
   if (typeof raw !== "string" && typeof raw !== "number") {
-    throw new InvalidArgumentsError("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+    throw new InvalidArgumentsError(
+      "as_of must be an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) or 13-digit unix ms",
+    );
   }
   const s = String(raw).trim();
   if (!s) return "";
-  if (/^\d{10,15}$/.test(s)) {
+  if (/^\d{10}$/.test(s)) {
+    throw new InvalidArgumentsError(
+      `as_of (${s}) looks like Unix seconds (10 digits); pass Unix milliseconds (13 digits, e.g. ${s}000) or an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)`,
+    );
+  }
+  if (/^\d{13}$/.test(s)) {
     const n = Number(s);
     if (Number.isSafeInteger(n) && n > 0) return s;
-    throw new InvalidArgumentsError("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+    throw new InvalidArgumentsError(
+      "as_of must be an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) or 13-digit unix ms",
+    );
   }
-  if (ISO_UTC_RE.test(s)) {
+  const m = ISO_UTC_PARTS_RE.exec(s);
+  if (m && ISO_UTC_RE.test(s)) {
     const ms = Date.parse(s);
-    if (Number.isFinite(ms) && ms > 0) return s;
+    if (Number.isFinite(ms) && ms > 0) {
+      const d = new Date(ms);
+      if (
+        d.getUTCFullYear() === Number(m[1]) &&
+        d.getUTCMonth() + 1 === Number(m[2]) &&
+        d.getUTCDate() === Number(m[3]) &&
+        d.getUTCHours() === Number(m[4]) &&
+        d.getUTCMinutes() === Number(m[5]) &&
+        d.getUTCSeconds() === Number(m[6])
+      ) {
+        return s;
+      }
+    }
   }
-  throw new InvalidArgumentsError("as_of must be an ISO-8601 UTC timestamp (e.g. 2026-11-30T12:00:00Z) or unix ms");
+  throw new InvalidArgumentsError(
+    "as_of must be an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) or 13-digit unix ms",
+  );
 }
 
 export function normalizeCoin(raw) {
@@ -201,6 +227,11 @@ export function normalizeLevels(raw, { coin, hours }) {
     venue: "hyperliquid",
     state: clean.state ?? "unknown",
     ...(typeof clean.reason === "string" ? { reason: clean.reason } : {}),
+    ...(typeof clean.cadence === "string" ? { cadence: clean.cadence } : {}),
+    ...(typeof clean.refresh_cadence === "string" ? { refresh_cadence: clean.refresh_cadence } : {}),
+    ...(isFiniteNum(clean.data_age_hours) ? { data_age_hours: clean.data_age_hours } : {}),
+    ...(isFiniteNum(clean.stale_after_s) ? { stale_after_s: clean.stale_after_s } : {}),
+    ...(typeof clean.requested_as_of === "string" ? { requested_as_of: clean.requested_as_of } : {}),
     as_of: toIsoMs(clean.as_of_ms) ?? (typeof clean.as_of === "string" ? clean.as_of : null),
     as_of_ms: isFiniteNum(clean.as_of_ms) ? clean.as_of_ms : null,
     ...(typeof clean.missing_band === "string" ? { missing_band: clean.missing_band } : {}),
@@ -735,6 +766,11 @@ export function normalizePositioning(raw, { coin, hours }) {
     venue: "hyperliquid",
     state: clean.state ?? "unknown",
     ...(typeof clean.reason === "string" ? { reason: clean.reason } : {}),
+    ...(typeof clean.cadence === "string" ? { cadence: clean.cadence } : {}),
+    ...(typeof clean.refresh_cadence === "string" ? { refresh_cadence: clean.refresh_cadence } : {}),
+    ...(isFiniteNum(clean.data_age_hours) ? { data_age_hours: clean.data_age_hours } : {}),
+    ...(isFiniteNum(clean.stale_after_s) ? { stale_after_s: clean.stale_after_s } : {}),
+    ...(typeof clean.requested_as_of === "string" ? { requested_as_of: clean.requested_as_of } : {}),
     as_of: toIsoMs(clean.as_of_ms) ?? (typeof clean.as_of === "string" ? clean.as_of : null),
     as_of_ms: isFiniteNum(clean.as_of_ms) ? clean.as_of_ms : null,
     latest,

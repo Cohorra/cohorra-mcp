@@ -3,7 +3,16 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CohorraClient, SERVER_INFO, isCustomUrlAllowed, normalizeInitUrl, runInit, serveStdio } from "../src/index.js";
+import {
+  CohorraClient,
+  SERVER_INFO,
+  isCliSubcommand,
+  isCustomUrlAllowed,
+  normalizeInitUrl,
+  runCliQuery,
+  runInit,
+  serveStdio,
+} from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FIXTURES = path.resolve(__dirname, "..", "fixtures");
@@ -52,11 +61,14 @@ function parseArgs(argv) {
   return opts;
 }
 
-const HELP = `${SERVER_INFO.name} v${SERVER_INFO.version} — Cohorra Hyperliquid Data & Forecast MCP Server
+const HELP = `${SERVER_INFO.name} v${SERVER_INFO.version} — Cohorra Hyperliquid Data & Forecast MCP Server + CLI
 
 Usage:
-  cohorra-mcp init [options]   Interactive setup for Claude Desktop, Claude Code, Cursor, omp, Codex
-  cohorra-mcp [options]        Run MCP JSON-RPC 2.0 server over stdio
+  cohorra-mcp init [options]                Configure Claude Desktop, Claude Code, Cursor, omp, Codex (env-var default)
+  cohorra-mcp tools                         List all 20 CLI data query commands
+  cohorra-mcp query <tool> [coin] [flags]   Run a one-shot data query (--json for raw JSON output)
+  cohorra-mcp <alias> [coin] [flags]        Shorthand query (e.g. cohorra levels BTC --hours 4, cohorra scorecard)
+  cohorra-mcp [options]                     Run MCP JSON-RPC 2.0 server over stdio
 
 Options:
   --api-url <url>       Cohorra Data API base URL (env: COHORRA_API_URL)
@@ -74,6 +86,13 @@ if (rawArgs[0] === "init") {
     .then((res) => process.exit(res.exitCode))
     .catch((err) => {
       process.stderr.write(`${SERVER_INFO.name} init: ${err?.message ?? err}\n`);
+      process.exit(2);
+    });
+} else if (isCliSubcommand(rawArgs[0])) {
+  runCliQuery(rawArgs)
+    .then((res) => process.exit(res.exitCode))
+    .catch((err) => {
+      process.stderr.write(`${SERVER_INFO.name}: ${err?.message ?? err}\n`);
       process.exit(2);
     });
 } else {

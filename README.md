@@ -2,26 +2,43 @@
 
 [![@cohorra/mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Cohorra/cohorra-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Cohorra/cohorra-mcp)
 
-Thin, zero-dependency Model Context Protocol (MCP) server and 1-command installer for the Cohorra public Hyperliquid Data API (`/v1/data/*`).
+Thin, zero-dependency Model Context Protocol (MCP) server, quick-query CLI (`cohorra` / `cohorra-mcp`), and 1-command installer for the Cohorra public Hyperliquid Data API (`/v1/data/*`).
 
-## 1-Command Setup (Keyless or API Key)
+## 1-Command Setup (Env-Var Default or Keyless)
 
 ```bash
+export COHORRA_API_KEY="ck_live_..."   # optional; omit for keyless 24h-delayed Free tier
 npx -y @cohorra/mcp@latest init
 ```
 
-- Press **Enter** for keyless Free access (`$0`, `30/min keyless`, `60/min Free key`) — includes **24h-delayed whole-chain levels & positioning** (360+ main & HIP-3 perps), a **24h-delayed `BTC` & `ETH` preview** across the 13 forecast, options, execution, regime, World 2h fan, and cross-venue tools (omitting `coin` on optional-`coin` endpoints returns the `BTC`/`ETH` preview subset), and the live public `cohorra_scorecard` — or paste your `ck_live_...` API key from https://suite.cohorra.com/data/keys for live **7-Day Live Pass (`$19` once)**, **Builder (`$49/mo` Founding Launch, list `$79/mo`, personal non-commercial license)**, or **Scale (`$129/mo` Founding Launch, list `$199/mo`, commercial internal license)** coverage (updated every 3–10 min for live models/book/DEX/CEX, 5m for World 2h, 10m for `cohorra_hl_order_cost`, 30m for `cohorra_scorecard` & `cohorra_hl_wallet_groups`, hourly for funding forecasts, and nightly (`~5:30 AM ET`) batch refresh for hourly chain levels).
+- **No plaintext API keys by default:** `init` writes env-var references into **Codex** (`bearer_token_env_var = "COHORRA_API_KEY"`), **Claude Code** / **`omp`** (`Bearer ${COHORRA_API_KEY}`), and **Cursor** (`Bearer ${env:COHORRA_API_KEY}`) instead of copying your key in plaintext.
+- **Claude Desktop (GUI caveat):** GUI Electron apps do not inherit `~/.zshrc`/`~/.bashrc` or expand `${COHORRA_API_KEY}`, so `init` prompts interactively (or requires explicit `--write-key` in non-interactive mode) before writing an inline `env.COHORRA_API_KEY` (`0600` permissions).
+- Press **Enter** for keyless Free access (`$0`, `30/min keyless`, `60/min Free key`) — includes **24h-delayed whole-chain levels & positioning** (360+ main & HIP-3 perps), a **24h-delayed `BTC` & `ETH` preview** across the 13 forecast, options, execution, regime, World 2h fan, and cross-venue tools (omitting `coin` on optional-`coin` endpoints returns the `BTC`/`ETH` preview subset), and the live public `cohorra_scorecard` — or use your `ck_live_...` API key from https://suite.cohorra.com/data/keys for live **7-Day Live Pass (`$19` once)**, **Builder (`$49/mo` Founding Launch, list `$79/mo`, personal non-commercial license)**, or **Scale (`$129/mo` Founding Launch, list `$199/mo`, commercial internal license)** coverage (updated every 3–10 min for live models/book/DEX/CEX, 5m for World 2h, 10m for `cohorra_hl_order_cost`, 30m for `cohorra_scorecard` & `cohorra_hl_wallet_groups`, hourly for funding forecasts, and nightly (`~5:30 AM ET`) batch refresh for hourly chain levels).
 - Live Interactive API Playground: https://cohorra.com/data#playground · Full tool reference & live examples: https://cohorra.com/data/docs · Machine docs: https://cohorra.com/llms.txt · OpenAPI 3.1: https://cohorra.com/openapi.json
-- Auto-detects and configures **Claude Desktop** (`npx -y @cohorra/mcp@latest` so restarts auto-update to new releases), **Claude Code**, **Cursor**, **`omp`**, and **Codex** (direct hosted HTTP MCP for instant updates), backing up every modified file first and setting `0600` permissions on Unix.
+- Auto-detects and configures **Claude Desktop**, **Claude Code**, **Cursor**, **`omp`**, and **Codex**, backing up every modified file first and setting `0600` permissions on Unix.
 - Verifies your API key before writing config (refuses to write on HTTP `401`; continues with a warning if offline).
 
-For non-interactive setup with an API key, pass it via environment variable or stdin (or use the interactive prompt) so it stays out of shell history and process lists:
+Non-interactive env-var-only setup (zero secrets written to config files):
 
 ```bash
-COHORRA_API_KEY=ck_live_... npx -y @cohorra/mcp@latest init --non-interactive
+npx -y @cohorra/mcp@latest init --env-var --non-interactive
 ```
 
-Options: `--key-stdin`, `--client <all|claude-desktop|claude-code|cursor|codex|omp>`, `--url <https://edge.cohorra.com>`, `--allow-custom-url`, `--dry-run`, `--non-interactive`, `--no-verify`.
+Options: `--env-var` *(default)*, `--write-key` *(opt in to inline key in config files, e.g. for Claude Desktop)*, `--key-stdin`, `--client <all|claude-desktop|claude-code|cursor|codex|omp>`, `--url <https://edge.cohorra.com>`, `--allow-custom-url`, `--dry-run`, `--non-interactive`, `--no-verify`.
+
+## Quick CLI Data Queries
+
+Install globally (`npm i -g @cohorra/mcp`) for the `cohorra` command, or run directly via `npx`:
+
+```bash
+npx -y @cohorra/mcp@latest tools
+npx -y @cohorra/mcp@latest levels BTC --hours 4
+npx -y @cohorra/mcp@latest range BTC --timeframe 1h --json
+npx -y @cohorra/mcp@latest scorecard
+npx -y @cohorra/mcp@latest what-if --shock-asset BTC --shock-pct -5 --coin ETH --json
+```
+
+Use `--json` (pretty) or `--compact` (single-line) for `jq`-friendly stdout, and `--fixtures` for offline sample output. Every tool supports `--help` (e.g. `cohorra levels --help`). Note that `cohorra_hl_levels` and `cohorra_hl_positioning` default to `hours=1` in MCP/CLI (vs `hours=24` in REST), accept `as_of` in ISO-8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`) or 13-digit Unix ms (10-digit Unix seconds are rejected), and report `data_age_s`, `data_age_hours`, `stale_after_s` (30h), and `refresh_cadence: "daily_batch"`.
 
 ## Remote MCP (Zero Local Install)
 

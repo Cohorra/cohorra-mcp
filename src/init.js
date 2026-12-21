@@ -31,6 +31,8 @@ export function parseInitArgs(argv, env = process.env) {
     keyExplicit: false,
     keyViaArgv: false,
     keyStdin: false,
+    envVar: false,
+    writeKey: false,
     client: "all",
     url: env.COHORRA_API_URL || DEFAULT_API_URL,
     allowCustomUrl: isCustomUrlAllowed(env),
@@ -46,6 +48,8 @@ export function parseInitArgs(argv, env = process.env) {
     else if (a === "--non-interactive" || a === "-y") opts.nonInteractive = true;
     else if (a === "--no-verify") opts.skipVerify = true;
     else if (a === "--allow-custom-url") opts.allowCustomUrl = true;
+    else if (a === "--env-var") opts.envVar = true;
+    else if (a === "--write-key") opts.writeKey = true;
     else if (a === "--key-stdin") {
       opts.keyStdin = true;
       opts.keyExplicit = true;
@@ -63,6 +67,9 @@ export function parseInitArgs(argv, env = process.env) {
   }
   if (opts.keyViaArgv && opts.keyStdin) {
     throw new Error("Cannot combine --key and --key-stdin");
+  }
+  if (opts.envVar && opts.writeKey) {
+    throw new Error("Cannot combine --env-var and --write-key");
   }
   if (!VALID_CLIENTS.includes(opts.client)) {
     throw new Error(`--client must be one of: ${VALID_CLIENTS.join(", ")}`);
@@ -128,24 +135,36 @@ export function selectTargets(targets, requestedClient) {
   return targets.filter((t) => t.detectPaths.some((p) => existsSync(p)));
 }
 
-function buildJsonEntry(format, { url, key }) {
+function resolveEntryAuthMode({ key, authMode, writeKey }) {
+  if (authMode === "keyless" || authMode === "env-var" || authMode === "inline") {
+    return authMode;
+  }
+  if (writeKey) return key ? "inline" : "keyless";
+  return key ? "env-var" : "keyless";
+}
+
+function buildJsonEntry(format, { url, key, authMode, writeKey }) {
   const mcpUrl = `${url}/v1/data/mcp`;
+  const mode = resolveEntryAuthMode({ key, authMode, writeKey });
   if (format === "json-stdio") {
     const envObj = {};
     if (url !== DEFAULT_API_URL) envObj.COHORRA_API_URL = url;
-    if (key) envObj.COHORRA_API_KEY = key;
+    if (mode === "inline" && key) envObj.COHORRA_API_KEY = key;
     const entry = { command: "npx", args: ["-y", "@cohorra/mcp@latest"] };
     if (Object.keys(envObj).length > 0) entry.env = envObj;
     return entry;
   }
   const entry = format === "json-http" ? { type: "http", url: mcpUrl } : { url: mcpUrl };
-  if (key) {
+  if (mode === "inline" && key) {
     entry.headers = { Authorization: `Bearer ${key}` };
+  } else if (mode === "env-var") {
+    const ref = format === "json-url" ? "${env:COHORRA_API_KEY}" : "${COHORRA_API_KEY}";
+    entry.headers = { Authorization: `Bearer ${ref}` };
   }
   return entry;
 }
 
-export function mergeJsonConfig(existingText, format, { url, key }) {
+export function mergeJsonConfig(existingText, format, { url, key, authMode, writeKey }) {
   let parsed = {};
   const cleaned = existingText ? existingText.replace(/^\uFEFF/, "") : "";
   if (cleaned.trim().length > 0) {
@@ -163,7 +182,7 @@ export function mergeJsonConfig(existingText, format, { url, key }) {
     ...parsed,
     mcpServers: {
       ...existingServers,
-      cohorra: buildJsonEntry(format, { url, key }),
+      cohorra: buildJsonEntry(format, { url, key, authMode, writeKey }),
     },
   };
   return `${JSON.stringify(next, null, 2)}\n`;
@@ -331,8 +350,9 @@ function isCohorraMcpPath(pathSegments) {
   return pathSegments.length >= 2 && pathSegments[0] === "mcp_servers" && pathSegments[1] === "cohorra";
 }
 
-export function mergeCodexToml(existingText, { url, key }) {
+export function mergeCodexToml(existingText, { url, key, authMode, writeKey }) {
   const mcpUrl = `${url}/v1/data/mcp`;
+  const mode = resolveEntryAuthMode({ key, authMode, writeKey });
   const lines = (existingText || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
   const kept = [];
   let currentTable = [];
@@ -371,8 +391,10 @@ export function mergeCodexToml(existingText, { url, key }) {
   while (kept.length > 0 && kept[kept.length - 1].trim() === "") kept.pop();
 
   const block = ["[mcp_servers.cohorra]", `url = "${tomlEscape(mcpUrl)}"`];
-  if (key) {
+  if (mode === "inline" && key) {
     block.push("", "[mcp_servers.cohorra.http_headers]", `Authorization = "Bearer ${tomlEscape(key)}"`);
+  } else if (mode === "env-var") {
+    block.push('bearer_token_env_var = "COHORRA_API_KEY"');
   }
   if (kept.length > 0) kept.push("");
   return `${[...kept, ...block].join("\n")}\n`;
@@ -388,15 +410,16 @@ function ensurePrivateMode(filePath, platform) {
   }
 }
 
-export function prepareConfigUpdate(target, { url, key }) {
+export function prepareConfigUpdate(target, { url, key, authMode, writeKey }) {
   const existed = existsSync(target.configPath);
   const existingText = existed ? readFileSync(target.configPath, "utf8") : "";
+  const effectiveMode = resolveEntryAuthMode({ key, authMode, writeKey });
   let nextText;
   try {
     nextText =
       target.format === "toml-http"
-        ? mergeCodexToml(existingText, { url, key })
-        : mergeJsonConfig(existingText, target.format, { url, key });
+        ? mergeCodexToml(existingText, { url, key, authMode: effectiveMode })
+        : mergeJsonConfig(existingText, target.format, { url, key, authMode: effectiveMode });
   } catch (err) {
     throw new Error(`Failed to prepare ${target.label} config (${target.configPath}): ${err?.message ?? err}`);
   }
@@ -406,7 +429,8 @@ export function prepareConfigUpdate(target, { url, key }) {
     existingText,
     nextText,
     changed: nextText !== existingText,
-    hasKey: Boolean(key),
+    authMode: effectiveMode,
+    hasKey: effectiveMode === "inline" && Boolean(key),
   };
 }
 
@@ -420,7 +444,7 @@ export function commitConfigUpdate(
 
   if (!dryRun && changed) {
     const dir = path.dirname(target.configPath);
-    mkdirSync(dir, { recursive: true });
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (existed) {
       backupPath = `${target.configPath}.bak-${stampUtc(now)}`;
       writeFileSync(backupPath, existingText, { encoding: "utf8", mode: 0o600 });
@@ -451,12 +475,59 @@ export function commitConfigUpdate(
     changed,
     backupPath,
     dryRun,
+    authMode: plan.authMode ?? (keyPresent ? "inline" : "keyless"),
   };
 }
 
-export function applyConfigUpdate(target, { url, key, dryRun = false, now = new Date(), platform = process.platform }) {
-  const plan = prepareConfigUpdate(target, { url, key });
+export function applyConfigUpdate(
+  target,
+  { url, key, authMode, writeKey, dryRun = false, now = new Date(), platform = process.platform },
+) {
+  const plan = prepareConfigUpdate(target, { url, key, authMode, writeKey });
   return commitConfigUpdate(plan, { dryRun, now, platform });
+}
+
+export async function promptYesNo(promptText, { input = process.stdin, output = process.stdout } = {}) {
+  return new Promise((resolve, reject) => {
+    output.write(promptText);
+    let settled = false;
+    let buf = "";
+    const cleanup = () => {
+      input.off("data", onData);
+      input.off("end", onEnd);
+      input.pause?.();
+    };
+    const onData = (chunk) => {
+      if (settled) return;
+      const s = chunk.toString("utf8");
+      if (s.includes("\u0003") || s.includes("\u0004")) {
+        settled = true;
+        cleanup();
+        output.write("\n");
+        reject(new InitAbortedError("Cancelled by user"));
+        return;
+      }
+      buf += s;
+      const nl = buf.search(/[\r\n]/);
+      if (nl !== -1) {
+        settled = true;
+        cleanup();
+        const ans = buf.slice(0, nl).trim().toLowerCase();
+        resolve(ans === "y" || ans === "yes");
+      }
+    };
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      output.write("\n");
+      const ans = buf.trim().toLowerCase();
+      resolve(ans === "y" || ans === "yes");
+    };
+    input.on("data", onData);
+    input.once("end", onEnd);
+    input.resume?.();
+  });
 }
 
 export async function promptMaskedKey({ input = process.stdin, output = process.stdout } = {}) {
@@ -674,13 +745,15 @@ Usage:
   npx -y @cohorra/mcp@latest init [options]
 
 Options:
+  --env-var              Default: reference COHORRA_API_KEY env var (no plaintext key in configs)
+  --write-key            Opt in to write the literal API key inline into config files (0600; needed for Claude Desktop GUI)
   --key-stdin            Read Cohorra API key (ck_live_...) from stdin (safer than argv)
   --key <key>            [deprecated] Cohorra API key via argv (prefer COHORRA_API_KEY, prompt, or --key-stdin)
   --client <name>        Target client: all (default), claude-desktop, claude-code, cursor, codex, omp
   --url <url>            Cohorra Data API base URL (default: ${DEFAULT_API_URL})
   --allow-custom-url     Opt in to a custom HTTPS --url outside ${DEFAULT_API_URL} / loopback
   --dry-run              Show planned config updates without writing files
-  --non-interactive, -y  Do not prompt for an API key
+  --non-interactive, -y  Do not prompt for an API key or Claude Desktop inline confirmation
   --no-verify            Skip the live connection verification check
   -h, --help             Show this help
 `;
@@ -727,7 +800,7 @@ export async function runInit(
     if (!API_KEY_SHAPE.test(apiKey)) {
       throw new Error("Invalid API key format (expected ck_live_... or empty for keyless 24h-delayed Free tier)");
     }
-  } else if (!opts.nonInteractive && !opts.keyExplicit && !apiKey) {
+  } else if (!opts.nonInteractive && !opts.keyExplicit && !opts.envVar && !apiKey) {
     try {
       apiKey = await promptMaskedKey({ input, output });
     } catch (err) {
@@ -741,6 +814,12 @@ export async function runInit(
       throw new Error("Invalid API key format (expected ck_live_... or empty for keyless 24h-delayed Free tier)");
     }
   }
+
+  if (opts.writeKey && !apiKey) {
+    throw new Error("--write-key requires an API key via COHORRA_API_KEY, --key-stdin, or interactive prompt");
+  }
+
+  const baseAuthMode = opts.writeKey ? "inline" : opts.envVar || apiKey ? "env-var" : "keyless";
 
   const allTargets = clientTargets({ homeDir, platform, env });
   const selected = selectTargets(allTargets, opts.client);
@@ -769,13 +848,53 @@ export async function runInit(
     }
   }
 
+  // Determine per-target auth mode. Claude Desktop is a GUI stdio host that does not inherit
+  // shell profile env vars or expand ${COHORRA_API_KEY}, so it requires explicit opt-in (--write-key
+  // or interactive confirmation) before writing an inline key to disk.
+  const targetModes = new Map();
+  let claudeDesktopSkippedInline = false;
+  let cursorUsedEnvVar = false;
+  for (const target of selected) {
+    if (target.id === "claude-desktop" && baseAuthMode === "env-var") {
+      if (!opts.nonInteractive && apiKey && input.isTTY) {
+        try {
+          const okInline = await promptYesNo(
+            "Claude Desktop is a GUI app and does not inherit shell env vars or expand ${COHORRA_API_KEY}.\n" +
+              "Write COHORRA_API_KEY inline into claude_desktop_config.json (0600 permissions)? [y/N]: ",
+            { input, output },
+          );
+          if (okInline) {
+            targetModes.set(target.id, "inline");
+          } else {
+            targetModes.set(target.id, "keyless");
+            claudeDesktopSkippedInline = true;
+          }
+        } catch (err) {
+          if (err instanceof InitAbortedError) {
+            output.write("Cancelled — no files were modified.\n");
+            return { exitCode: 130, aborted: true, results: [], errors: [], verification };
+          }
+          throw err;
+        }
+      } else {
+        targetModes.set(target.id, "keyless");
+        claudeDesktopSkippedInline = true;
+      }
+    } else {
+      targetModes.set(target.id, baseAuthMode);
+      if (target.id === "cursor" && baseAuthMode === "env-var") {
+        cursorUsedEnvVar = true;
+      }
+    }
+  }
+
   // Prepare selected targets. Under --client all, report per-client parse errors cleanly without aborting valid clients.
   const plans = [];
   const errors = [];
   if (opts.client === "all") {
     for (const target of selected) {
       try {
-        plans.push(prepareConfigUpdate(target, { url: opts.url, key: apiKey }));
+        plans.push(prepareConfigUpdate(target, { url: opts.url, key: apiKey, authMode: targetModes.get(target.id) }));
       } catch (err) {
         const message = err?.message ?? String(err);
         errors.push({ id: target.id, label: target.label, configPath: target.configPath, error: message });
@@ -787,7 +906,7 @@ export async function runInit(
     }
   } else {
     for (const target of selected) {
-      plans.push(prepareConfigUpdate(target, { url: opts.url, key: apiKey }));
+      plans.push(prepareConfigUpdate(target, { url: opts.url, key: apiKey, authMode: targetModes.get(target.id) }));
     }
   }
 
@@ -802,12 +921,37 @@ export async function runInit(
       : r.changed
         ? "updated"
         : "unchanged";
+    const modeTag = r.authMode === "env-var" ? " [env-var]" : r.authMode === "inline" ? " [inline key, 0600]" : " [keyless]";
     const bakNote = r.backupPath ? ` (backup: ${r.backupPath})` : "";
-    output.write(`[${r.label}] ${verb}: ${r.configPath}${bakNote}\n`);
+    output.write(`[${r.label}] ${verb}${modeTag}: ${r.configPath}${bakNote}\n`);
   }
 
-  const authLabel = apiKey ? "API key configured (0600 permissions)" : "keyless 24h-delayed Free tier";
+  const usedEnvVar = results.some((r) => r.authMode === "env-var");
+  const usedInline = results.some((r) => r.authMode === "inline");
+  const authLabel = usedEnvVar && usedInline
+    ? "env-var reference (COHORRA_API_KEY) + inline key (0600) where opted in"
+    : usedEnvVar
+      ? "env-var reference (COHORRA_API_KEY — no plaintext API key written)"
+      : usedInline
+        ? "inline API key written (0600 permissions)"
+        : "keyless 24h-delayed Free tier";
   output.write(`Mode: ${authLabel}\n`);
+
+  if (usedEnvVar) {
+    output.write(
+      'Ensure COHORRA_API_KEY is exported in your shell profile (e.g. export COHORRA_API_KEY="ck_live_...").\n',
+    );
+  }
+  if (claudeDesktopSkippedInline) {
+    output.write(
+      "Note [Claude Desktop]: GUI apps do not inherit shell env vars or expand ${COHORRA_API_KEY}; configured keyless to avoid writing a plaintext key. Re-run with `--client claude-desktop --write-key` if you want inline Builder/Scale auth in Claude Desktop.\n",
+    );
+  }
+  if (cursorUsedEnvVar) {
+    output.write(
+      "Note [Cursor]: configured with ${env:COHORRA_API_KEY}. If launching Cursor from a GUI dock without shell env vars, launch from terminal or re-run with `--client cursor --write-key`.\n",
+    );
+  }
 
   if (verification) {
     if (verification.ok) {

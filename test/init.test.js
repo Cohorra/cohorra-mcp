@@ -86,44 +86,46 @@ test("init configures all 5 clients, creates backups, enforces 0600 perms, and i
     assert.ok(!out.text().includes(VALID_KEY), "raw key must never be printed");
     assert.ok(!err.text().includes(VALID_KEY), "raw key must never be printed on stderr");
 
-    // 1. Claude Desktop preserves existing server and writes stdio npx entry with key + backup + 0600.
+    // 1. Claude Desktop stays keyless by default (GUI app; no plaintext key written without --write-key).
     const desktopPath = path.join(home, ".config", "Claude", "claude_desktop_config.json");
     const desktop = JSON.parse(readFileSync(desktopPath, "utf8"));
     assert.deepEqual(desktop.mcpServers.existing, { command: "echo" });
     assert.deepEqual(desktop.mcpServers.cohorra, {
       command: "npx",
       args: ["-y", "@cohorra/mcp@latest"],
-      env: { COHORRA_API_KEY: VALID_KEY },
     });
+    assert.ok(!readFileSync(desktopPath, "utf8").includes(VALID_KEY), "default init must never write plaintext key");
     assert.equal(statSync(desktopPath).mode & 0o777, 0o600);
     const desktopRes = res.results.find((r) => r.id === "claude-desktop");
     assert.ok(desktopRes.backupPath && desktopRes.backupPath.includes(".bak-20261129T210000Z"));
     assert.equal(statSync(desktopRes.backupPath).mode & 0o777, 0o600);
 
-    // 2. Claude Code uses Remote HTTP MCP with Bearer header and preserves existing keys.
+    // 2. Claude Code uses Remote HTTP MCP with ${COHORRA_API_KEY} env-var reference (zero plaintext key).
     const cc = JSON.parse(readFileSync(path.join(home, ".claude.json"), "utf8"));
     assert.equal(cc.theme, "dark");
     assert.deepEqual(cc.mcpServers.cohorra, {
       type: "http",
       url: "https://edge.cohorra.com/v1/data/mcp",
-      headers: { Authorization: `Bearer ${VALID_KEY}` },
+      headers: { Authorization: "Bearer ${COHORRA_API_KEY}" },
     });
     assert.equal(statSync(path.join(home, ".claude.json")).mode & 0o777, 0o600);
 
-    // 3. Cursor & 4. omp
+    // 3. Cursor (${env:COHORRA_API_KEY}) & 4. omp (${COHORRA_API_KEY})
     const cur = JSON.parse(readFileSync(path.join(home, ".cursor", "mcp.json"), "utf8"));
     assert.equal(cur.mcpServers.cohorra.url, "https://edge.cohorra.com/v1/data/mcp");
+    assert.equal(cur.mcpServers.cohorra.headers.Authorization, "Bearer ${env:COHORRA_API_KEY}");
     const omp = JSON.parse(readFileSync(path.join(home, ".omp", "agent", "mcp.json"), "utf8"));
     assert.equal(omp.mcpServers.cohorra.type, "http");
-    assert.equal(omp.mcpServers.cohorra.headers.Authorization, `Bearer ${VALID_KEY}`);
+    assert.equal(omp.mcpServers.cohorra.headers.Authorization, "Bearer ${COHORRA_API_KEY}");
 
-    // 5. Codex TOML preserves existing config & appends [mcp_servers.cohorra].
+    // 5. Codex TOML uses bearer_token_env_var = "COHORRA_API_KEY" (zero plaintext key) & preserves existing config.
     const codexToml = readFileSync(path.join(home, ".codex", "config.toml"), "utf8");
     assert.match(codexToml, /model = "gpt-5"/);
     assert.match(codexToml, /\[profiles\.fast\]/);
     assert.match(codexToml, /\[mcp_servers\.cohorra\]/);
     assert.match(codexToml, /url = "https:\/\/edge\.cohorra\.com\/v1\/data\/mcp"/);
-    assert.match(codexToml, /\[mcp_servers\.cohorra\.http_headers\]/);
+    assert.match(codexToml, /bearer_token_env_var = "COHORRA_API_KEY"/);
+    assert.ok(!codexToml.includes(VALID_KEY), "Codex config must not contain plaintext key by default");
     assert.equal(statSync(path.join(home, ".codex", "config.toml")).mode & 0o777, 0o600);
 
     // Idempotent re-run reports unchanged and creates no extra backups.
@@ -136,6 +138,20 @@ test("init configures all 5 clients, creates backups, enforces 0600 perms, and i
       stderr: captureOut(),
     });
     assert.ok(res2.results.every((r) => r.changed === false && r.backupPath === null));
+
+    // Explicit --write-key opt-in writes literal inline key (0600) across clients including Claude Desktop.
+    const outInline = captureOut();
+    const resInline = await runInit(["--write-key", "--non-interactive", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      output: outInline,
+      stderr: captureOut(),
+    });
+    assert.equal(resInline.exitCode, 0);
+    assert.equal(JSON.parse(readFileSync(desktopPath, "utf8")).mcpServers.cohorra.env.COHORRA_API_KEY, VALID_KEY);
+    assert.equal(JSON.parse(readFileSync(path.join(home, ".claude.json"), "utf8")).mcpServers.cohorra.headers.Authorization, `Bearer ${VALID_KEY}`);
+    assert.match(readFileSync(path.join(home, ".codex", "config.toml"), "utf8"), /\[mcp_servers\.cohorra\.http_headers\]/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -283,9 +299,14 @@ test("mergeCodexToml replaces tables with inline comments or spacing without tou
   const cohorraHeaders = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\]/.test(l.trim()));
   const headerSubtables = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\.http_headers\]/.test(l.trim()));
   assert.equal(cohorraHeaders.length, 1);
-  assert.equal(headerSubtables.length, 1);
+  assert.equal(headerSubtables.length, 0);
+  assert.match(next, /bearer_token_env_var = "COHORRA_API_KEY"/);
   assert.ok(!next.includes("old.example"));
   assert.ok(!next.includes("old_token"));
+  assert.ok(!next.includes(VALID_KEY));
+  // Explicit inline mode writes [mcp_servers.cohorra.http_headers]
+  const nextInline = mergeCodexToml(existing, { url: "https://edge.cohorra.com", key: VALID_KEY, authMode: "inline" });
+  assert.equal(nextInline.split("\n").filter((l) => /^\[mcp_servers\.cohorra\.http_headers\]/.test(l.trim())).length, 1);
   assert.match(next, /\[mcp_servers\.cohorra_other\] # keep sibling/);
   assert.match(next, /https:\/\/sibling\.example\/mcp/);
   assert.match(next, /\[profiles\.fast\] # keep profile/);
@@ -498,10 +519,11 @@ test("runInit handles corrupt JSON: skips and reports cleanly under --client all
       ["claude-desktop", "codex", "cursor"],
     );
     const updatedDesktop = JSON.parse(readFileSync(desktopPath, "utf8"));
-    assert.equal(updatedDesktop.mcpServers.cohorra.env.COHORRA_API_KEY, VALID_KEY);
+    assert.deepEqual(updatedDesktop.mcpServers.cohorra, { command: "npx", args: ["-y", "@cohorra/mcp@latest"] });
     const updatedCursor = JSON.parse(readFileSync(path.join(cursorDir, "mcp.json"), "utf8"));
     assert.equal(updatedCursor.mcpServers.cohorra.url, "https://edge.cohorra.com/v1/data/mcp");
-    assert.match(readFileSync(codexPath, "utf8"), /\[mcp_servers\.cohorra\]/);
+    assert.equal(updatedCursor.mcpServers.cohorra.headers.Authorization, "Bearer ${env:COHORRA_API_KEY}");
+    assert.match(readFileSync(codexPath, "utf8"), /bearer_token_env_var = "COHORRA_API_KEY"/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -557,11 +579,12 @@ test("mergeCodexToml deduplicates inline-table and dotted-key cohorra entries wi
   assert.match(next, /"cohorra\.staging" = \{ url = "https:\/\/keep-quoted\.example\/mcp" \}/);
   assert.match(next, /cohorra = "keep_non_mcp_key"/);
 
-  // Exactly one clean [mcp_servers.cohorra] section and one [mcp_servers.cohorra.http_headers] section.
+  // Exactly one clean [mcp_servers.cohorra] section with bearer_token_env_var and zero legacy http_headers.
   const cohorraHeaders = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\]$/.test(l.trim()));
   const authHeaders = next.split("\n").filter((l) => /^\[mcp_servers\.cohorra\.http_headers\]$/.test(l.trim()));
   assert.equal(cohorraHeaders.length, 1);
-  assert.equal(authHeaders.length, 1);
+  assert.equal(authHeaders.length, 0);
+  assert.match(next, /bearer_token_env_var = "COHORRA_API_KEY"/);
   assert.match(next, /url = "https:\/\/edge\.cohorra\.com\/v1\/data\/mcp"/);
 });
 
@@ -706,7 +729,7 @@ test("v0.3.12 init verifies before writing (401 refuses write, offline warns and
     assert.equal(resOffline.exitCode, 0);
     assert.equal(resOffline.results.length, 1);
     assert.match(outOffline.text(), /Connection check warning/);
-    assert.equal(JSON.parse(readFileSync(cursorPath, "utf8")).mcpServers.cohorra.headers.Authorization, `Bearer ${VALID_KEY}`);
+    assert.equal(JSON.parse(readFileSync(cursorPath, "utf8")).mcpServers.cohorra.headers.Authorization, "Bearer ${env:COHORRA_API_KEY}");
 
     // 3. verifyConnection caps oversized response bodies cleanly.
     const capRes = await verifyConnection({
@@ -753,7 +776,7 @@ test("v0.3.12 init trims keys, supports --key-stdin, accepts EOF without newline
     stdinStream.end(VALID_KEY);
     const outStdin = captureOut();
     const errStdin = captureOut();
-    const resStdin = await runInit(["--client", "cursor", "--key-stdin", "--no-verify"], {
+    const resStdin = await runInit(["--client", "cursor", "--key-stdin", "--write-key", "--no-verify"], {
       homeDir: home,
       platform: "linux",
       env: {},
@@ -773,7 +796,7 @@ test("v0.3.12 init trims keys, supports --key-stdin, accepts EOF without newline
     chmodSync(cursorPath, 0o644);
     assert.equal(statSync(cursorPath).mode & 0o777, 0o644);
     // Dry-run does NOT chmod.
-    await runInit(["--client", "cursor", "--dry-run", "--non-interactive", "--no-verify"], {
+    await runInit(["--client", "cursor", "--write-key", "--dry-run", "--non-interactive", "--no-verify"], {
       homeDir: home,
       platform: "linux",
       env: { COHORRA_API_KEY: VALID_KEY },
@@ -782,7 +805,7 @@ test("v0.3.12 init trims keys, supports --key-stdin, accepts EOF without newline
     });
     assert.equal(statSync(cursorPath).mode & 0o777, 0o644);
     // Live re-run tightens perms to 0600 even with changed === false and zero backup.
-    const resTighten = await runInit(["--client", "cursor", "--non-interactive", "--no-verify"], {
+    const resTighten = await runInit(["--client", "cursor", "--write-key", "--non-interactive", "--no-verify"], {
       homeDir: home,
       platform: "linux",
       env: { COHORRA_API_KEY: VALID_KEY },
@@ -792,6 +815,57 @@ test("v0.3.12 init trims keys, supports --key-stdin, accepts EOF without newline
     assert.equal(resTighten.results[0].changed, false);
     assert.equal(resTighten.results[0].backupPath, null);
     assert.equal(statSync(cursorPath).mode & 0o777, 0o600);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v0.4.0 init --env-var works with zero key on disk, warns on Claude Desktop GUI, and supports interactive confirmation", async () => {
+  const home = makeTempHome();
+  try {
+    mkdirSync(path.join(home, ".codex"), { recursive: true });
+    mkdirSync(path.join(home, ".claude"), { recursive: true });
+    mkdirSync(path.join(home, ".config", "Claude"), { recursive: true });
+
+    // 1. --env-var -y without COHORRA_API_KEY exported configures Codex & Claude Code with env-var refs cleanly.
+    const outEnv = captureOut();
+    const resEnv = await runInit(["--env-var", "--non-interactive", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: {},
+      output: outEnv,
+      stderr: captureOut(),
+    });
+    assert.equal(resEnv.exitCode, 0);
+    assert.match(readFileSync(path.join(home, ".codex", "config.toml"), "utf8"), /bearer_token_env_var = "COHORRA_API_KEY"/);
+    assert.equal(JSON.parse(readFileSync(path.join(home, ".claude.json"), "utf8")).mcpServers.cohorra.headers.Authorization, "Bearer ${COHORRA_API_KEY}");
+    assert.match(outEnv.text(), /Note \[Claude Desktop\]/);
+    assert.match(outEnv.text(), /export COHORRA_API_KEY=/);
+
+    // 2. Interactive TTY confirmation for Claude Desktop: answering "y" opts into inline key.
+    const ttyIn = new PassThrough();
+    ttyIn.isTTY = true;
+    ttyIn.end("y\n");
+    const outTty = captureOut();
+    const resTty = await runInit(["--client", "claude-desktop", "--no-verify"], {
+      homeDir: home,
+      platform: "linux",
+      env: { COHORRA_API_KEY: VALID_KEY },
+      input: ttyIn,
+      output: outTty,
+      stderr: captureOut(),
+    });
+    assert.equal(resTty.exitCode, 0);
+    assert.match(outTty.text(), /Claude Desktop is a GUI app/);
+    const desktopCfg = JSON.parse(readFileSync(path.join(home, ".config", "Claude", "claude_desktop_config.json"), "utf8"));
+    assert.equal(desktopCfg.mcpServers.cohorra.env.COHORRA_API_KEY, VALID_KEY);
+
+    // 3. Cannot combine --env-var and --write-key; --write-key without key fails cleanly.
+    assert.throws(() => parseInitArgs(["--env-var", "--write-key"]), /Cannot combine --env-var and --write-key/);
+    await assert.rejects(
+      () => runInit(["--write-key", "--non-interactive", "--no-verify"], { homeDir: home, env: {}, output: captureOut(), stderr: captureOut() }),
+      /--write-key requires an API key/,
+    );
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
