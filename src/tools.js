@@ -285,7 +285,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_options_regime",
     description:
-      "Multi-venue options regime, Black-76 dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Multi-venue options regime, dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Calibrated 2-hour joint probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FART) and bare or xyz: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live across all 58 markets on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free.",
+      "Calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FART) and bare or xyz: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live across all 58 markets on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "Analytical Multivariate Student-t (df=5) Block Schur-Complement What-If conditioning over 58-asset unconditional 2h paths across Hyperliquid crypto + HIP-3 equities/macro markets (effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a deterministic ramp; not trained conditional inference; xyz: prefix is for HIP-3 markets only, never xyz:BTC): shock 1 asset on 7-Day Pass ($19) / Builder ($49/mo Founding, $79 list; ±25% input limit, top-4 contagion) or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 57-asset contagion via GET /v1/data/world/contagion).",
+      "World 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 58 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; xyz: prefix is for HIP-3 markets only, never xyz:BTC): shock 1 asset on 7-Day Pass ($19) / Builder ($49/mo Founding, $79 list; ±25% input limit, top-4 contagion) or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 57-asset contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -379,7 +379,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional target market to inspect conditioned 2h fan (bare or xyz: prefix; defaults to shock_asset).",
+          description: "Optional target market to inspect the shocked 2h fan (bare or xyz: prefix; defaults to shock_asset).",
         },
         shock_asset: {
           type: "string",
@@ -424,7 +424,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_brief",
     description:
-      "Deterministic live World 2h cross-asset Risk Brief across 58 Hyperliquid crypto + HIP-3 equities/macro markets: symmetric 2-block Shapley variance drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), 20-metric Historical Stress Twin matching (6 curated stress archetypes), correlation regime, and ensemble Conviction Radar when present. Live on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo) & Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Live World 2h cross-asset Risk Brief across 58 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo) & Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -433,7 +433,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Anchor market for Shapley risk drivers and brief (58 covered markets, bare or xyz: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC).",
+          description: "Anchor market for risk drivers and brief (58 covered markets, bare or xyz: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC).",
         },
       },
     },
@@ -441,7 +441,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_xray",
     description:
-      "Portfolio Diversification X-Ray over 58-market joint 2h paths: true Meucci Effective Number of Bets (ENB), Choueifaty Diversification Ratio, Market Absorption Ratio, exact Acerbi-Tasche VaR95 & ES95 with Euler position risk contributions, and Top-3 funded 5% reallocation diversifiers. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Portfolio Diversification X-Ray over 58 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -465,7 +465,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_hedge",
     description:
-      "Minimum-variance & turnover-damped cross-asset hedge solver over 58-market joint 2h paths: optimal hedge weights across liquid instruments (default BTC, ETH, xyz:SP500, xyz:XYZ100, xyz:GOLD), optional EMA turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cross-asset portfolio hedge over 58 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, xyz:SP500, xyz:XYZ100, xyz:GOLD), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -482,7 +482,7 @@ export const TOOL_SPECS = [
         },
         prev_hedge_weights: {
           type: "object",
-          description: "Optional prior hedge weights map for EMA turnover damping and dropped-hedge exit fee accounting.",
+          description: "Optional prior hedge weights map for turnover damping and dropped-hedge exit fee accounting.",
         },
         ema_w: {
           type: "number",
@@ -551,11 +551,11 @@ export const PROMPT_SPECS = [
   },
   {
     name: "world_shock_stress",
-    description: "Run a 58-asset World 2h baseline probability fan paired with an analytical MVT-t What-If cross-asset shock contagion stress test (Builder/Scale).",
+    description: "Run a 58-asset World 2h baseline probability fan paired with a What-If cross-asset shock contagion stress test (Builder/Scale).",
     arguments: [
       { name: "shock_asset", description: "Primary shocked asset across 58 World 2h markets (bare or xyz: prefix, e.g. BTC, ETH, SOL, NVDA, xyz:NVDA, GOLD)", required: true },
       { name: "shock_pct", description: "2h shock magnitude in percent (Builder: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
-      { name: "coin", description: "Optional target asset whose conditioned 2h fan to inspect (defaults to shock_asset)", required: false },
+      { name: "coin", description: "Optional target asset whose shocked 2h fan to inspect (defaults to shock_asset)", required: false },
     ],
   },
 ];
@@ -689,10 +689,10 @@ export function renderPrompt(name, args = {}) {
           content: {
             type: "text",
             text:
-              `Run a 58-asset World 2h analytical stress test shocking ${shockAsset} by ${shockLabel} over 2 hours and inspecting ${target}. ` +
+              `Run a 58-asset World 2h stress test shocking ${shockAsset} by ${shockLabel} over 2 hours and inspecting ${target}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_world_fan(coin="${target}") and cohorra_world_what_if(shock_asset="${shockAsset}", shock_pct=${shockPct}, coin="${target}"). ` +
-              `3) Compare the unconditional vs conditioned 2h q10/q50/q90 fan for ${target}, highlight any clamp_notice (6σ Mahalanobis clamp), rank the top contagion movers (top-4 on Builder, top-12 + sector summary on Scale), and note that this is analytical MVT-t (df=5) Schur conditioning over unconditional paths (not trained conditional inference). Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
+              `3) Compare the baseline vs shocked 2h q10/q50/q90 fan for ${target}, highlight any clamp_notice (6σ cap), rank the top contagion movers (top-4 on Builder, top-12 + sector summary on Scale), and note that this is a scenario, not a forecast that the shock will happen. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
       ],
@@ -1005,7 +1005,7 @@ export function summarize(toolName, data) {
         : "—";
       const delta = isFiniteNum(tf.delta_vs_base_pct) ? `${tf.delta_vs_base_pct > 0 ? "+" : ""}${tf.delta_vs_base_pct}%` : "—";
       const nCont = Array.isArray(data.contagion_top) ? data.contagion_top.length : 0;
-      return `World 2h What-If (${sym} under ${shocks}): conditioned 2h delta ${delta}, ${nCont} contagion mover(s)`;
+      return `World 2h What-If (${sym} under ${shocks}): shocked 2h delta ${delta}, ${nCont} contagion mover(s)`;
     }
     case "cohorra_world_brief": {
       const sym = data.symbol ?? data.market_symbol ?? "—";

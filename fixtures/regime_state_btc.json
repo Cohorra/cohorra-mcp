@@ -1,6 +1,5 @@
 {
   "product": "cohorra_regime_state",
-  "model_version": "regime_state_v2",
   "coin": "BTC",
   "as_of_ms": 1796082000000,
   "anchor_bar_15m_ms": 1796081100000,
@@ -11,7 +10,6 @@
   "prob_stress_4h": 0.425,
   "expected_rv_4h_bps": 135.2,
   "volatility_4h": {
-    "model_version": "regime_state_v2",
     "regime": "trending_orderly",
     "expected_rv_4h_bps": 135.2,
     "baseline_median_rv_4h_bps": 122.0,

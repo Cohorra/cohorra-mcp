@@ -7,7 +7,6 @@
   "sample_fixture": true,
   "min_wallet_count": 5,
   "toxicity": {
-    "model_version": "flow_tox_v1",
     "expected_rv_5m_bps": 14.25,
     "baseline_median_rv_5m_bps": 12.8,
     "q75_rv_5m_bps": 19.5,

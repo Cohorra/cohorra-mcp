@@ -7,8 +7,6 @@
   "n_positions": 3,
   "gross_exposure": 1.0,
   "net_exposure": 1.0,
-  "sample_count": 64,
-  "tail_samples_n": 4,
   "enb": 1.68,
   "enb_hhi": 1.54,
   "enb_normalized": 0.56,
@@ -20,12 +18,6 @@
   "portfolio_vol_pct": 1.32,
   "var95_pct": 2.14,
   "es95_pct": 2.92,
-  "euler_check": {
-    "component_es95_sum_pct": 2.92,
-    "es95_residual_pct": 0.0,
-    "component_vol_sum_pct": 1.32,
-    "vol_residual_pct": 0.0
-  },
   "positions": [
     {
       "symbol": "BTC",

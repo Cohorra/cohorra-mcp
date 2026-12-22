@@ -2426,16 +2426,12 @@ test("v0.3.12 portfolio validation runs before fixture/live dispatch and World b
 
   // World brief fixture aligns with live Edge RiskBriefResult shape.
   const brief = (await callTool(fxClient, "cohorra_world_brief", { coin: "BTC" })).structuredContent;
-  assert.equal(brief.risk_drivers.attribution_method, "symmetric_shapley_2block");
   assert.equal(typeof brief.risk_drivers.shares.scheduled_catalyst, "number");
   assert.equal(Array.isArray(brief.risk_drivers.attribution), true);
   assert.equal(brief.risk_drivers.attribution.length, 4);
   assert.equal(brief.conviction.radar_state, "unavailable");
-  assert.equal(brief.conviction.member_count, 0);
-  assert.equal(brief.stress_twins.fingerprint_dim, 20);
-  assert.equal(Object.keys(brief.stress_twins.fingerprint).length, 20);
+  assert.equal(brief.conviction.conviction_score, null);
   assert.equal(brief.stress_twins.top_twins[0].episode_id, "calm_range");
-  assert.equal(typeof brief.stress_twins.top_twins[0].cosine_similarity, "number");
   assert.equal(typeof brief.stress_twins.top_twins[0].match_pct, "number");
   assert.equal(brief.stress_twins.all_matches.length, 6);
   assert.equal(brief.facts_packet.horizon_label, "2h");
