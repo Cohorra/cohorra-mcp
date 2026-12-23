@@ -6,28 +6,23 @@
   "state": "fixture",
   "sample_fixture": true,
   "regime": "trending_orderly",
-  "stress_score_0_100": 42.5,
-  "prob_stress_4h": 0.425,
-  "expected_rv_4h_bps": 135.2,
+  "stress_score_0_100": 43,
+  "prob_stress_4h": 0.43,
+  "expected_rv_4h_bps": 135,
   "volatility_4h": {
     "regime": "trending_orderly",
-    "expected_rv_4h_bps": 135.2,
-    "baseline_median_rv_4h_bps": 122.0,
-    "q75_rv_4h_bps": 152.5,
-    "prob_stress_4h": 0.425,
-    "stress_score_0_100": 42.5,
-    "trailing_rv_1h_bps": 128.0,
-    "trailing_rv_4h_bps": 131.5,
-    "trailing_rv_24h_bps": 124.2,
+    "expected_rv_4h_bps": 135,
+    "prob_stress_4h": 0.43,
+    "stress_score_0_100": 43,
     "ret_4h_bps": 195.0,
-    "trend_efficiency_4h": 1.4829,
-    "wallet_surge_1h": 1.24,
-    "volume_surge_1h": 1.52
+    "trend_efficiency_4h": 1.5,
+    "wallet_surge_1h": 1.2,
+    "volume_surge_1h": 1.5
   },
   "execution_toxicity_5m": {
     "regime": "normal",
     "prob_vol_spike_5m": 0.31,
-    "expected_rv_5m_bps": 15.1
+    "expected_rv_5m_bps": 15
   },
   "options_overlay": {
     "gamma_regime": "positive_dampening",
@@ -44,7 +39,7 @@
   "market_summary": {
     "coins_scored": 14,
     "dominant_regime": "trending_orderly",
-    "mean_stress_score_0_100": 44.1,
+    "mean_stress_score_0_100": 44,
     "regime_counts": {
       "calm_pin": 1,
       "elevated_chop": 2,
