@@ -85,7 +85,6 @@
   "conviction": {
     "status": "unavailable",
     "conviction_score": null,
-    "conviction_score_exact": null,
     "radar_state": "unavailable",
     "quadrant": null,
     "badge": null,
@@ -119,64 +118,6 @@
         "match_pct": 35.8,
         "summary": "Trade-policy risk-off led by equities and oil weakness.",
         "what_happened_next": "Equity index volatility led crypto moves across US session handoffs while gold acted as a partial portfolio buffer."
-      }
-    ],
-    "lowest_match": {
-      "episode_id": "ftx_2022",
-      "label": "Exchange contagion (Nov 2022)",
-      "cause_tag": "crypto_leverage",
-      "match_pct": 19.4,
-      "summary": "Crypto-native exchange shock with altcoin drawdown while equities stayed decoupled.",
-      "what_happened_next": "Non-crypto equities ignored the shock while crypto cross-correlations remained tight through counterparty unwind."
-    },
-    "all_matches": [
-      {
-        "episode_id": "calm_range",
-        "label": "Calm range session",
-        "cause_tag": "auto",
-        "match_pct": 84.6,
-        "summary": "Low cross-asset volatility, moderate coupling, and balanced two-sided tails.",
-        "what_happened_next": "Idiosyncratic asset dispersion dominated over broad macro shocks."
-      },
-      {
-        "episode_id": "svb_2023",
-        "label": "Regional bank stress (Mar 2023)",
-        "cause_tag": "macro_risk_off",
-        "match_pct": 41.2,
-        "summary": "Bank liquidity scare driving gold bids and two-way swings.",
-        "what_happened_next": "Safe havens outperformed while policy backstops rapidly compressed financial-stress dispersion."
-      },
-      {
-        "episode_id": "tariffs_2025",
-        "label": "Tariff shock selloff (Apr 2025)",
-        "cause_tag": "macro_risk_off",
-        "match_pct": 35.8,
-        "summary": "Trade-policy risk-off led by equities and oil weakness.",
-        "what_happened_next": "Equity index volatility led crypto moves across US session handoffs while gold acted as a partial portfolio buffer."
-      },
-      {
-        "episode_id": "yen_carry_2024",
-        "label": "Yen carry unwind (Aug 2024)",
-        "cause_tag": "macro_risk_off",
-        "match_pct": 31.1,
-        "summary": "Global cross-asset deleveraging with tight crypto-equity downside lock.",
-        "what_happened_next": "Cross-asset correlation stayed elevated for ~36 hours before equities stabilized first and crypto rebounded."
-      },
-      {
-        "episode_id": "luna_2022",
-        "label": "Luna depeg (May 2022)",
-        "cause_tag": "crypto_leverage",
-        "match_pct": 24.5,
-        "summary": "Crypto liquidation spiral with altcoin beta blowout.",
-        "what_happened_next": "Altcoin volatility stayed elevated for days while majors stabilized first once forced liquidations exhausted."
-      },
-      {
-        "episode_id": "ftx_2022",
-        "label": "Exchange contagion (Nov 2022)",
-        "cause_tag": "crypto_leverage",
-        "match_pct": 19.4,
-        "summary": "Crypto-native exchange shock with altcoin drawdown while equities stayed decoupled.",
-        "what_happened_next": "Non-crypto equities ignored the shock while crypto cross-correlations remained tight through counterparty unwind."
       }
     ],
     "disclaimer": "Historical similarity describes current cross-asset structure, not a guaranteed replay."

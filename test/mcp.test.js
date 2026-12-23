@@ -256,8 +256,9 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
     ema_w: 0.5,
   });
   assert.equal(whedge.structuredContent.product, "cohorra_world_hedge");
-  assert.equal(whedge.structuredContent.vol_reduction_pct, 46.5);
-  assert.match(whedge.content[0].text, /World 2h Hedge \(taker_real\): BTC -0\.42, xyz:SP500 -0\.28 \| vol reduction 46\.5%, est cost 4\.8 bp/);
+  assert.equal(whedge.structuredContent.vol_reduction_pct, 47);
+  assert.ok(whedge.structuredContent.unhedged.es95_pct > whedge.structuredContent.hedged.es95_pct && whedge.structuredContent.hedged.es95_pct > 0);
+  assert.match(whedge.content[0].text, /World 2h Hedge \(taker_real\): BTC -0\.42, xyz:SP500 -0\.28 \| vol reduction 47%, est cost 4\.8 bp/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -2433,7 +2434,7 @@ test("v0.3.12 portfolio validation runs before fixture/live dispatch and World b
   assert.equal(brief.conviction.conviction_score, null);
   assert.equal(brief.stress_twins.top_twins[0].episode_id, "calm_range");
   assert.equal(typeof brief.stress_twins.top_twins[0].match_pct, "number");
-  assert.equal(brief.stress_twins.all_matches.length, 6);
+  assert.equal(brief.stress_twins.top_twins.length, 3);
   assert.equal(brief.facts_packet.horizon_label, "2h");
   assert.equal(brief.facts_packet.top_twin_label, "Calm range session");
 

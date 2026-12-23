@@ -26,7 +26,7 @@
     "taker_volume_5m_usd": 12450000.0,
     "taker_volume_15m_usd": 38900000.0,
     "taker_volume_1h_usd": 142000000.0,
-    "volume_surge_5m": 1.1,
+    "volume_surge_5m": 1.0,
     "volume_surge_1h": 1.0,
     "taker_imbalance_5m": 0.18,
     "taker_imbalance_15m": 0.11,

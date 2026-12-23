@@ -23,23 +23,23 @@
       "symbol": "BTC",
       "group": "crypto_major",
       "weight": 0.5,
-      "marginal_es95_pct": 2.82,
+      "marginal_es95_pct": 2.8,
       "component_es95_pct": 1.41,
-      "component_es95_share": 0.4829,
-      "marginal_vol_pct": 1.28,
+      "component_es95_share": 0.48,
+      "marginal_vol_pct": 1.3,
       "component_vol_pct": 0.64,
-      "component_vol_share": 0.4848
+      "component_vol_share": 0.48
     },
     {
       "symbol": "ETH",
       "group": "crypto_major",
       "weight": 0.3,
-      "marginal_es95_pct": 3.3667,
+      "marginal_es95_pct": 3.4,
       "component_es95_pct": 1.01,
-      "component_es95_share": 0.3459,
+      "component_es95_share": 0.35,
       "marginal_vol_pct": 1.5,
       "component_vol_pct": 0.45,
-      "component_vol_share": 0.3409
+      "component_vol_share": 0.34
     },
     {
       "symbol": "NVDA",
@@ -47,39 +47,39 @@
       "weight": 0.2,
       "marginal_es95_pct": 2.5,
       "component_es95_pct": 0.5,
-      "component_es95_share": 0.1712,
-      "marginal_vol_pct": 1.15,
+      "component_es95_share": 0.17,
+      "marginal_vol_pct": 1.2,
       "component_vol_pct": 0.23,
-      "component_vol_share": 0.1742
+      "component_vol_share": 0.17
     }
   ],
   "top_diversifiers": [
     {
       "symbol": "GOLD",
       "group": "hip3_commodity",
-      "marginal_es95_pct": -0.42,
+      "marginal_es95_pct": -0.4,
       "marginal_es95_per_vol": -0.7,
-      "corr_to_portfolio": -0.12,
+      "corr_to_portfolio": -0.1,
       "asset_vol_pct": 0.6,
-      "es95_delta_5pct_realloc_pct": -0.241
+      "es95_delta_5pct_realloc_pct": -0.24
     },
     {
       "symbol": "SP500",
       "group": "hip3_index",
-      "marginal_es95_pct": 0.68,
-      "marginal_es95_per_vol": 1.2364,
-      "corr_to_portfolio": 0.29,
+      "marginal_es95_pct": 0.7,
+      "marginal_es95_per_vol": 1.2,
+      "corr_to_portfolio": 0.3,
       "asset_vol_pct": 0.55,
-      "es95_delta_5pct_realloc_pct": -0.126
+      "es95_delta_5pct_realloc_pct": -0.13
     },
     {
       "symbol": "SILVER",
       "group": "hip3_commodity",
-      "marginal_es95_pct": 0.15,
-      "marginal_es95_per_vol": 0.1705,
-      "corr_to_portfolio": 0.04,
+      "marginal_es95_pct": 0.2,
+      "marginal_es95_per_vol": 0.2,
+      "corr_to_portfolio": 0.0,
       "asset_vol_pct": 0.88,
-      "es95_delta_5pct_realloc_pct": -0.118
+      "es95_delta_5pct_realloc_pct": -0.12
     }
   ],
   "freshness": {

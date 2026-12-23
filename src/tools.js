@@ -84,7 +84,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_range",
     description:
-      "Calibrated price forecast fan (q10/q25/q50/q75/q90 across horizons), live empirical band coverage, and optional target_price odds (returns honest <=10% / >=90% bounds in outer tails). Covered (33 markets): 9 crypto (AAVE, BTC, DOGE, ETH, LINK, NEAR, SOL, XRP, ZEC) + 24 HIP-3 xyz:* equity/index/commodity perps (e.g. xyz:NVDA, xyz:SP500, xyz:GOLD). Pass timeframe='all' to inspect all active timeframes (default '1h' is often withheld on xyz:* equities). Horizons below our live quality bar are withheld, so an empty fan on HTTP 200 is deliberate; xyz:CBRS and xyz:KIOXIA have no 5m+ horizons. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Calibrated price forecast fan (q10/q25/q50/q75/q90 across horizons), live empirical band coverage, and optional target_price odds (returns honest <=10% / >=90% bounds in outer tails). Covered (33 markets): 9 crypto (AAVE, BTC, DOGE, ETH, LINK, NEAR, SOL, XRP, ZEC) + 24 HIP-3 xyz:* equity/index/commodity perps (e.g. xyz:NVDA, xyz:SP500, xyz:GOLD). Pass timeframe='all' to inspect all active timeframes (default '1h' is often withheld on xyz:* equities). Horizons vary by market: those below our live quality bar are withheld (empty fan on HTTP 200 is not an outage). 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
