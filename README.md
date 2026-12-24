@@ -110,3 +110,8 @@ From a git clone:
 node ./bin/cohorra-mcp.js --fixtures ./fixtures
 npm test
 ```
+
+## Data Attribution
+
+- Historical market fill archives incorporate data from **Hydromancer**, licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+- Historical U.S. equity microstructure reference inputs: **Data Provided by Databento**.
