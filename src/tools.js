@@ -67,7 +67,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_cascade",
     description:
-      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC (thinly traded markets such as CASHCAT may return null moves with an explicit reason when recent price history is insufficient). 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC (thinly traded markets such as CASHCAT may return null moves with an explicit reason when recent price history is insufficient). Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -112,7 +112,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_funding_forecast",
     description:
-      "Hourly probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) live on Builder/Scale; pass venue=binance|okx|all or include_spreads=true for 8h/24h HL-vs-CEX forward arb spreads (live on Scale; 24h-delayed BTC/ETH preview on Free/keyless and Builder).",
+      "Hourly probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) and multi-venue venue=binance|okx|all / include_spreads=true (8h/24h HL-vs-CEX forward arb spreads) live on Builder/Scale; 24h-delayed BTC/ETH preview on Free/keyless.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -120,18 +120,18 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Covered perpetual base symbol (13 coins: AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; BTC/ETH only on Free preview and Builder multi-venue preview).",
+          description: "Covered perpetual base symbol (13 coins: AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; BTC/ETH only on Free preview).",
         },
         venue: {
           type: "string",
           enum: ["hyperliquid", "binance", "okx", "all"],
           default: "hyperliquid",
-          description: "Venue scope: hyperliquid (default, Builder/Scale live) or binance/okx/all (Scale live; 24h-delayed BTC/ETH preview on Free/Builder).",
+          description: "Venue scope: hyperliquid (default) or binance/okx/all (live on Builder/Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
         },
         include_spreads: {
           type: "boolean",
           description:
-            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; Scale live; 24h-delayed BTC/ETH preview on Free/Builder).",
+            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; live on Builder/Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
         },
       },
       required: ["coin"],
@@ -169,7 +169,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_book_walls",
     description:
-      "Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -186,7 +186,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_order_cost",
     description:
-      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment (null rungs carry an explicit reason such as order_exceeds_book_depth). Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment (null rungs carry an explicit reason such as order_exceeds_book_depth). Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -230,7 +230,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_dex_funding",
     description:
-      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 900+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Builder/Scale.",
+      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 850+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Builder/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -269,7 +269,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_cex_context",
     description:
-      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless and Builder (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on Scale ($129/mo Founding, $199 list).",
+      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -277,7 +277,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC). Omit for all 14 on Scale, or for the 24h-delayed BTC/ETH preview subset on Free/Builder.",
+          description: "Optional coin filter from 14 covered coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -317,7 +317,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_fill_forecast",
     description:
-      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live BTC on Free API Key Sandbox; live all 14 on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview keyless (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FART) and bare or xyz: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live across all 58 markets on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free.",
+      "Calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or xyz: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA on Free API Key Sandbox; live all 58 on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview keyless.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -363,7 +363,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Covered Hyperliquid crypto or HIP-3 symbol (58 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FART, or bare/xyz: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC/ETH only on Free).",
+          description: "Covered Hyperliquid crypto or HIP-3 symbol (58 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FARTCOIN, or bare/xyz: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC & xyz:NVDA live on Free API Key Sandbox, BTC/ETH 24h-delayed keyless).",
         },
       },
     },
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "World 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 58 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; xyz: prefix is for HIP-3 markets only, never xyz:BTC): shock 1 asset on 7-Day Pass ($19) / Builder ($49/mo Founding, $79 list; ±25% input limit, top-4 contagion) or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 57-asset contagion via GET /v1/data/world/contagion).",
+      "World 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 58 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; xyz: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock sandbox on BTC & xyz:NVDA with a Free API Key; shock any 1 asset on 7-Day Pass ($19) / Builder ($49/mo Founding, $79 list; ±25% input limit, top-4 contagion) or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 57-asset contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -424,7 +424,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_brief",
     description:
-      "Live World 2h cross-asset Risk Brief across 58 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo) & Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Live World 2h cross-asset Risk Brief across 58 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live BTC & xyz:NVDA on Free API Key Sandbox; live all 58 on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo) & Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -465,7 +465,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_hedge",
     description:
-      "Cross-asset portfolio hedge over 58 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, xyz:SP500, xyz:XYZ100, xyz:GOLD), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cross-asset portfolio hedge over 58 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -478,7 +478,7 @@ export const TOOL_SPECS = [
         hedge_instruments: {
           type: "array",
           items: { type: "string" },
-          description: "Optional list of up to 16 covered markets to hedge with (defaults to BTC, ETH, xyz:SP500, xyz:XYZ100, xyz:GOLD).",
+          description: "Optional list of up to 16 covered markets to hedge with (defaults to BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER).",
         },
         prev_hedge_weights: {
           type: "object",
@@ -539,7 +539,7 @@ export const PROMPT_SPECS = [
     name: "cross_venue_arb_scan",
     description: "Scan live cross-DEX funding arbitrage spreads (6 permissionless DEXs) paired with HL-vs-CEX forward funding spreads and cross-venue OI/basis consensus.",
     arguments: [
-      { name: "coin", description: "Optional focus coin for forward spreads & CEX consensus (default BTC; BTC/ETH preview on Free/Builder)", required: false },
+      { name: "coin", description: "Optional focus coin for forward spreads & CEX consensus (default BTC; BTC/ETH preview on Free)", required: false },
     ],
   },
   {

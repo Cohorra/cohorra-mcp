@@ -131,6 +131,10 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
 
   const scorecard = await callTool(client, "cohorra_scorecard", {});
   assert.equal(scorecard.structuredContent.status, "ok");
+  assert.equal(scorecard.structuredContent.models.world_2h.status, "ok");
+  assert.equal(typeof scorecard.structuredContent.models.world_2h.crps_2h_bp, "number");
+  assert.equal(typeof scorecard.structuredContent.models.world_2h.delta_vs_baseline_bp, "number");
+  assert.equal(typeof scorecard.structuredContent.models.world_2h.cov80_pct, "number");
   assert.equal(scorecard.structuredContent.models.hl_wallet_groups.status, "experimental");
 
   const levels = await callTool(client, "cohorra_hl_levels", { coin: "btc", hours: 2 });
@@ -229,6 +233,8 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   const wfan = await callTool(client, "cohorra_world_fan", { coin: "BTC" });
   assert.equal(wfan.structuredContent.product, "cohorra_world_fan");
   assert.equal(wfan.structuredContent.symbol, "BTC");
+  assert.deepEqual(Object.keys(wfan.structuredContent.cones), ["15m", "1h", "2h", "4h", "24h"]);
+  assert.equal(typeof wfan.structuredContent.cones["24h"].q90_px, "number");
   assert.match(wfan.content[0].text, /World 2h fan \(BTC/);
 
   const wwi = await callTool(client, "cohorra_world_what_if", { coin: "SOL", shock_asset: "BTC", shock_pct: -8 });
@@ -1169,12 +1175,33 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     }
   }
   const readme = fs.readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
-  assert.match(readme, /Builder\s*\(`\$49\/mo` Founding Launch, list `\$79\/mo`, personal non-commercial license\)/i);
-  assert.match(readme, /Scale\s*\(`\$129\/mo` Founding Launch, list `\$199\/mo`, commercial internal license\)/i);
+  assert.match(readme, /Builder\s*\(`\$49\/mo` Founding Launch, list `\$79\/mo`, individual trader & personal live bots\)/i);
+  assert.match(readme, /Scale\s*\(`\$129\/mo` Founding Launch, list `\$199\/mo`, team\/firm commercial license/i);
   assert.doesNotMatch(readme, /Builder\s*\([^)]*(?<!non-)commercial/i);
   assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys\?intent=pass_7d/);
   assert.match(readme, /https:\/\/cohorra\.com\/data#playground/);
   assert.match(readme, /https:\/\/cohorra\.com\/data#enterprise/);
+  assert.match(readme, /Live Free Sandbox/);
+  assert.match(readme, /CohorraClient/);
+  assert.match(readme, /Cohorra Desk Pro/);
+
+  // v0.4.3 schema sync checks: 10 default hedge instruments, world_fan cones + FARTCOIN, 850+ DEX coins, nightly cadence.
+  const hedgeSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_hedge");
+  assert.match(hedgeSpec.description, /BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER/);
+  assert.match(
+    hedgeSpec.inputSchema.properties.hedge_instruments.description,
+    /BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER/,
+  );
+  const fanSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_fan");
+  assert.match(fanSpec.description, /15m\/1h\/2h\/4h\/24h return & price cones/);
+  assert.match(fanSpec.description, /FARTCOIN/);
+  const dexSpecSync = TOOL_SPECS.find((t) => t.name === "cohorra_dex_funding");
+  assert.match(dexSpecSync.description, /850\+/);
+  assert.doesNotMatch(dexSpecSync.description, /900\+/);
+  assert.match(SERVER_INSTRUCTIONS, /850\+/);
+  assert.doesNotMatch(SERVER_INSTRUCTIONS, /900\+/);
+  assert.match(SERVER_INSTRUCTIONS, /nightly \(~5:30 AM ET\)/);
+  assert.doesNotMatch(SERVER_INSTRUCTIONS, /AM\+midday/);
 
   // Zero misleading <60s freshness claims or internal wallet_track_record leaks across shipped files.
   const serverJson = fs.readFileSync(path.join(PKG_ROOT, "server.json"), "utf8");

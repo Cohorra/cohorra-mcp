@@ -1,8 +1,8 @@
 {
   "name": "@cohorra/mcp",
   "mcpName": "io.github.Cohorra/cohorra-mcp",
-  "version": "0.4.2",
-  "description": "Model Context Protocol (MCP) server for Cohorra Hyperliquid chain-state data and calibrated derivatives forecasts.",
+  "version": "0.4.3",
+  "description": "Model Context Protocol (MCP) server, CLI, and ESM client for Cohorra's cross-asset World Model risk physics and calibrated execution & microstructure models.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://cohorra.com/data",

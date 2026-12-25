@@ -35,6 +35,24 @@
       "excluded_reason": "Order-cost ladders currently cover liquid crypto perpetuals only (HIP-3 markets excluded).",
       "verification_mode": "out_of_sample"
     },
+    "world_2h": {
+      "status": "ok",
+      "stale": false,
+      "n_windows": 120,
+      "elapsed_hours": 240.0,
+      "crps_2h_bp": 59.5,
+      "baseline_crps_2h_bp": 60.4,
+      "delta_vs_baseline_bp": -0.9,
+      "cov80_pct": 79.2,
+      "asof_utc": "2026-12-02T12:00:00Z",
+      "cones_4h": {
+        "n_windows": 60,
+        "elapsed_hours": 240.0,
+        "cov80_pct": 79.4,
+        "winkler_bp": 412.5,
+        "asof_utc": "2026-12-02T12:00:00Z"
+      }
+    },
     "hl_wallet_groups": {
       "status": "experimental",
       "min_wallet_count": 5,
