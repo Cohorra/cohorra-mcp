@@ -1,8 +1,8 @@
 {
   "name": "@cohorra/mcp",
   "mcpName": "io.github.Cohorra/cohorra-mcp",
-  "version": "0.4.3",
-  "description": "Model Context Protocol (MCP) server, CLI, and ESM client for Cohorra's cross-asset World Model risk physics and calibrated execution & microstructure models.",
+  "version": "0.4.4",
+  "description": "Model Context Protocol (MCP) server, CLI, and ESM client for Cohorra Volterra (222-market cross-asset neural market model) and calibrated execution & microstructure models.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://cohorra.com/data",
@@ -41,6 +41,7 @@
     "liquidations",
     "derivatives",
     "quant",
-    "cohorra"
+    "cohorra",
+    "volterra"
   ]
 }

@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 58 Hyperliquid crypto + HIP-3 equities/macro markets (World 2h Pro, updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or xyz: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA on Free API Key Sandbox; live all 58 on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview keyless.",
+      "Cohorra Volterra calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA with a Free API key (24h-delayed BTC/ETH keyless); live across all 222 markets on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo; individual trader & personal live bots) & Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -363,7 +363,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Covered Hyperliquid crypto or HIP-3 symbol (58 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FARTCOIN, or bare/xyz: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC & xyz:NVDA live on Free API Key Sandbox, BTC/ETH 24h-delayed keyless).",
+          description: "Covered HL crypto or HIP-3 symbol (222 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FARTCOIN, or bare/dex: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC & xyz:NVDA live with a Free API key, BTC/ETH 24h delayed keyless).",
         },
       },
     },
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "World 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 58 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; xyz: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock sandbox on BTC & xyz:NVDA with a Free API Key; shock any 1 asset on 7-Day Pass ($19) / Builder ($49/mo Founding, $79 list; ±25% input limit, top-4 contagion) or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 57-asset contagion via GET /v1/data/world/contagion).",
+      "Cohorra Volterra 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock (±25%, top-4 contagion, no portfolio) on BTC & xyz:NVDA with a Free API key, or any of the 222 markets on 7-Day Live Pass ($19 once) / Founding Builder ($49/mo launch rate, list $79/mo; individual trader & personal live bots), or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Founding Scale ($129/mo launch rate, list $199/mo; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -379,15 +379,15 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional target market to inspect the shocked 2h fan (bare or xyz: prefix; defaults to shock_asset).",
+          description: "Optional target market to inspect the shocked 2h fan (bare or dex: prefix; defaults to shock_asset; BTC/xyz:NVDA on Free API key).",
         },
         shock_asset: {
           type: "string",
-          description: "Primary asset to shock (58 covered markets, bare or xyz: prefix e.g. BTC, ETH, SOL, NVDA, xyz:NVDA).",
+          description: "Primary asset to shock (222 covered markets, bare or dex: prefix e.g. BTC, ETH, SOL, NVDA, xyz:NVDA; BTC/xyz:NVDA on Free API key).",
         },
         shock_pct: {
           type: "number",
-          description: "Primary 2h shock magnitude in percent (Builder: -25 to +25; Scale: -45 to +80).",
+          description: "Primary 2h shock magnitude in percent (Free sandbox & Builder input limit: -25 to +25; Scale: -45 to +80; effective shock is clamped to 6σ of current 2h volatility).",
         },
         shock_2_asset: {
           type: "string",
@@ -424,7 +424,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_brief",
     description:
-      "Live World 2h cross-asset Risk Brief across 58 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live BTC & xyz:NVDA on Free API Key Sandbox; live all 58 on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo) & Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Live Cohorra Volterra 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live for BTC & xyz:NVDA with a Free API key; live across all 222 markets on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo; individual trader & personal live bots) & Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -433,7 +433,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Anchor market for risk drivers and brief (58 covered markets, bare or xyz: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC).",
+          description: "Anchor market for risk drivers and brief (222 covered markets, bare or dex: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC; BTC & xyz:NVDA live with a Free API key).",
         },
       },
     },
@@ -441,7 +441,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_xray",
     description:
-      "Portfolio Diversification X-Ray over 58 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cohorra Volterra Portfolio Diversification X-Ray over 222 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -465,7 +465,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_hedge",
     description:
-      "Cross-asset portfolio hedge over 58 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cohorra Volterra cross-asset portfolio hedge over 222 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -551,10 +551,10 @@ export const PROMPT_SPECS = [
   },
   {
     name: "world_shock_stress",
-    description: "Run a 58-asset World 2h baseline probability fan paired with a What-If cross-asset shock contagion stress test (Builder/Scale).",
+    description: "Run scorecard + parallel Cohorra Volterra 2h baseline probability fan and What-If cross-asset shock contagion (Free API key sandbox for BTC/xyz:NVDA; all 222 markets on Builder/Scale).",
     arguments: [
-      { name: "shock_asset", description: "Primary shocked asset across 58 World 2h markets (bare or xyz: prefix, e.g. BTC, ETH, SOL, NVDA, xyz:NVDA, GOLD)", required: true },
-      { name: "shock_pct", description: "2h shock magnitude in percent (Builder: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
+      { name: "shock_asset", description: "Primary shocked asset across 222 Cohorra Volterra markets (bare or dex: prefix, e.g. BTC, ETH, SOL, NVDA, xyz:NVDA, GOLD)", required: true },
+      { name: "shock_pct", description: "2h shock magnitude in percent (Free sandbox & Builder: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
       { name: "coin", description: "Optional target asset whose shocked 2h fan to inspect (defaults to shock_asset)", required: false },
     ],
   },
@@ -682,14 +682,14 @@ export function renderPrompt(name, args = {}) {
     const target = args.coin ? normalizeCoin(args.coin) : shockAsset;
     const shockLabel = shockPct > 0 ? `+${shockPct}%` : `${shockPct}%`;
     return {
-      description: `World 2h What-If stress test (${shockAsset} ${shockLabel}, target ${target})`,
+      description: `Cohorra Volterra 2h What-If stress test (${shockAsset} ${shockLabel}, target ${target})`,
       messages: [
         {
           role: "user",
           content: {
             type: "text",
             text:
-              `Run a 58-asset World 2h stress test shocking ${shockAsset} by ${shockLabel} over 2 hours and inspecting ${target}. ` +
+              `Run a 222-market Cohorra Volterra 2h stress test shocking ${shockAsset} by ${shockLabel} over 2 hours and inspecting ${target}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_world_fan(coin="${target}") and cohorra_world_what_if(shock_asset="${shockAsset}", shock_pct=${shockPct}, coin="${target}"). ` +
               `3) Compare the baseline vs shocked 2h q10/q50/q90 fan for ${target}, highlight any clamp_notice (6σ cap), rank the top contagion movers (top-4 on Builder, top-12 + sector summary on Scale), and note that this is a scenario, not a forecast that the shock will happen. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
@@ -995,7 +995,7 @@ export function summarize(toolName, data) {
       const q10 = isFiniteNum(data.ret_2h_q10_pct) ? `${data.ret_2h_q10_pct}%` : "—";
       const q50 = isFiniteNum(data.ret_2h_q50_pct) ? `${data.ret_2h_q50_pct}%` : "—";
       const q90 = isFiniteNum(data.ret_2h_q90_pct) ? `${data.ret_2h_q90_pct}%` : "—";
-      return `World 2h fan (${sym}, price ${px}, origin ${data.origin_ts_utc ?? "—"}): 2h q10 ${q10} | q50 ${q50} | q90 ${q90}`;
+      return `Volterra 2h fan (${sym}, price ${px}, origin ${data.origin_ts_utc ?? "—"}): 2h q10 ${q10} | q50 ${q50} | q90 ${q90}`;
     }
     case "cohorra_world_what_if": {
       const tf = data.target_fan && typeof data.target_fan === "object" ? data.target_fan : {};
@@ -1005,12 +1005,12 @@ export function summarize(toolName, data) {
         : "—";
       const delta = isFiniteNum(tf.delta_vs_base_pct) ? `${tf.delta_vs_base_pct > 0 ? "+" : ""}${tf.delta_vs_base_pct}%` : "—";
       const nCont = Array.isArray(data.contagion_top) ? data.contagion_top.length : 0;
-      return `World 2h What-If (${sym} under ${shocks}): shocked 2h delta ${delta}, ${nCont} contagion mover(s)`;
+      return `Volterra 2h What-If (${sym} under ${shocks}): shocked 2h delta ${delta}, ${nCont} contagion mover(s)`;
     }
     case "cohorra_world_brief": {
       const sym = data.symbol ?? data.market_symbol ?? "—";
       const summaryText = typeof data.summary_text === "string" && data.summary_text.trim() ? data.summary_text.trim() : "—";
-      return `World 2h Risk Brief (${sym}, origin ${data.origin_ts_utc ?? "—"}): ${summaryText}`;
+      return `Volterra 2h Risk Brief (${sym}, origin ${data.origin_ts_utc ?? "—"}): ${summaryText}`;
     }
     case "cohorra_world_xray": {
       const enbRaw = isFiniteNum(data.enb) ? data.enb : data.effective_number_of_bets;
@@ -1020,7 +1020,7 @@ export function summarize(toolName, data) {
       const esRaw = isFiniteNum(data.es95_pct) ? data.es95_pct : data.es_95_pct;
       const var95 = isFiniteNum(varRaw) ? `${varRaw}%` : "—";
       const es95 = isFiniteNum(esRaw) ? `${esRaw}%` : "—";
-      return `World 2h Portfolio X-Ray: ENB ${enb}, DR ${dr}, 2h VaR95 ${var95}, ES95 ${es95}`;
+      return `Volterra 2h Portfolio X-Ray: ENB ${enb}, DR ${dr}, 2h VaR95 ${var95}, ES95 ${es95}`;
     }
     case "cohorra_world_hedge": {
       const legs = data.hedge_weights && typeof data.hedge_weights === "object"
@@ -1031,7 +1031,7 @@ export function summarize(toolName, data) {
       const costBp = isFiniteNum(feeDrag?.active_bp) ? feeDrag.active_bp : data.estimated_cost_bp;
       const cost = isFiniteNum(costBp) ? `${costBp} bp` : "—";
       const tier = feeDrag?.active_tier ?? data.cost_tier ?? "taker_real";
-      return `World 2h Hedge (${tier}): ${legs} | vol reduction ${volRed}, est cost ${cost}`;
+      return `Volterra 2h Hedge (${tier}): ${legs} | vol reduction ${volRed}, est cost ${cost}`;
     }
     default:
       return JSON.stringify(data);
