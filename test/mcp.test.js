@@ -235,17 +235,17 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(wfan.structuredContent.symbol, "BTC");
   assert.deepEqual(Object.keys(wfan.structuredContent.cones), ["15m", "1h", "2h", "4h", "24h"]);
   assert.equal(typeof wfan.structuredContent.cones["24h"].q90_px, "number");
-  assert.match(wfan.content[0].text, /Volterra 2h fan \(BTC/);
+  assert.match(wfan.content[0].text, /Core 2h fan \(BTC/);
 
   const wwi = await callTool(client, "cohorra_world_what_if", { coin: "SOL", shock_asset: "BTC", shock_pct: -8 });
   assert.equal(wwi.structuredContent.product, "cohorra_world_what_if");
   assert.equal(wwi.structuredContent.target_fan.symbol, "SOL");
-  assert.match(wwi.content[0].text, /Volterra 2h What-If \(SOL/);
+  assert.match(wwi.content[0].text, /Core 2h What-If \(SOL/);
 
   const wbrief = await callTool(client, "cohorra_world_brief", { coin: "BTC" });
   assert.equal(wbrief.structuredContent.product, "cohorra_world_brief");
   assert.equal(wbrief.structuredContent.symbol, "BTC");
-  assert.match(wbrief.content[0].text, /Volterra 2h Risk Brief \(BTC/);
+  assert.match(wbrief.content[0].text, /Core 2h Risk Brief \(BTC/);
 
   const wxray = await callTool(client, "cohorra_world_xray", {
     portfolio: { BTC: 0.5, ETH: 0.3, "xyz:NVDA": 0.2 },
@@ -253,7 +253,7 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   });
   assert.equal(wxray.structuredContent.product, "cohorra_world_xray");
   assert.equal(wxray.structuredContent.enb, 1.68);
-  assert.match(wxray.content[0].text, /Volterra 2h Portfolio X-Ray: ENB 1\.68, DR 1\.24, 2h VaR95 2\.14%, ES95 2\.92%/);
+  assert.match(wxray.content[0].text, /Core 2h Portfolio X-Ray: ENB 1\.68, DR 1\.24, 2h VaR95 2\.14%, ES95 2\.92%/);
 
   const whedge = await callTool(client, "cohorra_world_hedge", {
     portfolio: { SOL: 0.6, "xyz:NVDA": 0.4 },
@@ -264,7 +264,7 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(whedge.structuredContent.product, "cohorra_world_hedge");
   assert.equal(whedge.structuredContent.vol_reduction_pct, 47);
   assert.ok(whedge.structuredContent.unhedged.es95_pct > whedge.structuredContent.hedged.es95_pct && whedge.structuredContent.hedged.es95_pct > 0);
-  assert.match(whedge.content[0].text, /Volterra 2h Hedge \(taker_real\): BTC -0\.42, xyz:SP500 -0\.28 \| vol reduction 47%, est cost 4\.8 bp/);
+  assert.match(whedge.content[0].text, /Core 2h Hedge \(taker_real\): BTC -0\.42, xyz:SP500 -0\.28 \| vol reduction 47%, est cost 4\.8 bp/);
 });
 
 test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, and maps 429 cleanly", async () => {
@@ -1181,7 +1181,7 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys\?intent=pass_7d/);
   assert.match(readme, /https:\/\/cohorra\.com\/data#playground/);
   assert.match(readme, /https:\/\/cohorra\.com\/pricing/);
-  assert.match(readme, /Dedicated Volterra What-If, X-Ray, and hedge capacity with SLA/);
+  assert.match(readme, /Dedicated Core What-If, X-Ray, and hedge capacity with SLA/);
   assert.doesNotMatch(readme, /\$750\/mo|commercial weight/i);
   assert.doesNotMatch(readme, /World Model/);
   assert.match(readme, /Data Provided by Databento/);
@@ -1189,9 +1189,9 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.match(readme, /CohorraClient/);
   assert.match(readme, /Cohorra Desk Pro/);
 
-  // v0.4.3+ / v0.4.4 schema & Volterra 222-market parity checks.
+  // v0.4.6 schema & Cohorra Core 222-market parity checks.
   const hedgeSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_hedge");
-  assert.match(hedgeSpec.description, /Cohorra Volterra/);
+  assert.match(hedgeSpec.description, /Cohorra Core/);
   assert.match(hedgeSpec.description, /222 markets/);
   assert.match(hedgeSpec.description, /BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER/);
   assert.match(
@@ -1199,23 +1199,23 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     /BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER/,
   );
   const fanSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_fan");
-  assert.match(fanSpec.description, /Cohorra Volterra/);
+  assert.match(fanSpec.description, /Cohorra Core/);
   assert.match(fanSpec.description, /222 Hyperliquid crypto/);
   assert.match(fanSpec.description, /15m\/1h\/2h\/4h\/24h return & price cones/);
   assert.match(fanSpec.description, /FARTCOIN/);
   const whatIfSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_what_if");
-  assert.match(whatIfSpec.description, /Cohorra Volterra 2h What-If/);
+  assert.match(whatIfSpec.description, /Cohorra Core 2h What-If/);
   assert.match(whatIfSpec.description, /222 Hyperliquid crypto/);
   assert.match(whatIfSpec.description, /221-market contagion/);
   const briefSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_brief");
-  assert.match(briefSpec.description, /Cohorra Volterra 2h cross-asset Risk Brief/);
+  assert.match(briefSpec.description, /Cohorra Core 2h cross-asset Risk Brief/);
   assert.match(briefSpec.description, /222 Hyperliquid crypto/);
   const xraySpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_xray");
-  assert.match(xraySpec.description, /Cohorra Volterra Portfolio Diversification X-Ray over 222 markets/);
+  assert.match(xraySpec.description, /Cohorra Core Portfolio Diversification X-Ray over 222 markets/);
   const stressPrompt = PROMPT_SPECS.find((p) => p.name === "world_shock_stress");
-  assert.match(stressPrompt.description, /Cohorra Volterra 2h/);
+  assert.match(stressPrompt.description, /Cohorra Core 2h/);
   assert.match(stressPrompt.description, /222 markets/);
-  assert.match(SERVER_INSTRUCTIONS, /222-market Cohorra Volterra/);
+  assert.match(SERVER_INSTRUCTIONS, /222-market Cohorra Core/);
   assert.match(SERVER_INSTRUCTIONS, /world_\* 222 HL\+HIP-3/);
   const dexSpecSync = TOOL_SPECS.find((t) => t.name === "cohorra_dex_funding");
   assert.match(dexSpecSync.description, /850\+/);
@@ -1225,13 +1225,14 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.match(SERVER_INSTRUCTIONS, /nightly \(~5:30 AM ET\)/);
   assert.doesNotMatch(SERVER_INSTRUCTIONS, /AM\+midday/);
 
-  // Zero misleading <60s freshness claims, internal wallet_track_record leaks, or stale pre-Volterra branding/counts.
+  // Zero misleading <60s freshness claims, internal wallet_track_record leaks, or stale retired branding/counts.
   const serverJson = fs.readFileSync(path.join(PKG_ROOT, "server.json"), "utf8");
   const pkgJson = fs.readFileSync(path.join(PKG_ROOT, "package.json"), "utf8");
   const staleBrandRe = new RegExp(
     [
       ["world", "model"].join(" "),
       ["world", "2h"].join(" "),
+      "volterra",
       `5${8}[- ]?(market|asset)`,
       `5${7}[- ]?(market|asset)`,
     ].join("|"),
@@ -1247,7 +1248,7 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   ]) {
     assert.equal(body.includes("<60s"), false, `${label} must not claim <60s freshness`);
     assert.equal(body.includes("wallet_track_record"), false, `${label} must not leak wallet_track_record`);
-    assert.doesNotMatch(body, staleBrandRe, `${label} must not contain stale pre-Volterra branding or market count`);
+    assert.doesNotMatch(body, staleBrandRe, `${label} must not contain stale retired branding or market count`);
   }
 
   // Schema alignment: include_spreads has no default: true; min_oi_usd defaults to 1000000.
@@ -2294,7 +2295,7 @@ test("World brief, xray, and hedge tools route GET/POST payloads and validate ar
     max_gross_hedge: 1.5,
   });
   assert.equal(hedge.structuredContent.vol_reduction_pct, 42);
-  assert.match(hedge.content[0].text, /Volterra 2h Hedge \(maker_low\): BTC -0\.5 \| vol reduction 42%, est cost 2\.1 bp/);
+  assert.match(hedge.content[0].text, /Core 2h Hedge \(maker_low\): BTC -0\.5 \| vol reduction 42%, est cost 2\.1 bp/);
   assert.equal(seen[2].method, "POST");
   assert.equal(seen[2].url, "https://edge.cohorra.com/v1/data/world/hedge");
   assert.deepEqual(seen[2].body, {
