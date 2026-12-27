@@ -1180,7 +1180,11 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.doesNotMatch(readme, /Builder\s*\([^)]*(?<!non-)commercial/i);
   assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys\?intent=pass_7d/);
   assert.match(readme, /https:\/\/cohorra\.com\/data#playground/);
-  assert.match(readme, /https:\/\/cohorra\.com\/data#enterprise/);
+  assert.match(readme, /https:\/\/cohorra\.com\/pricing/);
+  assert.match(readme, /Dedicated Volterra What-If, X-Ray, and hedge capacity with SLA/);
+  assert.doesNotMatch(readme, /\$750\/mo|commercial weight/i);
+  assert.doesNotMatch(readme, /World Model/);
+  assert.match(readme, /Data Provided by Databento/);
   assert.match(readme, /Live Free Sandbox/);
   assert.match(readme, /CohorraClient/);
   assert.match(readme, /Cohorra Desk Pro/);

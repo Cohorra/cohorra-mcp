@@ -107,7 +107,7 @@ Available methods cover all 20 endpoints (`fetchScorecard`, `fetchWorldFan`, `fe
 - **Builder (`$49/mo` Founding Launch rate; list `$79/mo`):** First 25 seats, locked for life while active; `120/min`; **18 of 20 MCP tools (16 live, 2 nightly)** for **individual trader & personal live bots** (includes live `cohorra_cex_context`, multi-venue `cohorra_funding_forecast`, and **`Series v1` Parquet archive (`$29` value) included free**; only `cohorra_world_xray` and `cohorra_world_hedge` are Scale-only MCP tools; individual use only — not for team/firm deployment or external redistribution).
 - **Scale (`$129/mo` Founding Launch rate; list `$199/mo`):** First 15 seats, locked for life while active; `600/min`; **all 20 MCP tools** + **team/firm commercial license** + Portfolio X-Ray (`cohorra_world_xray`), Hedge Solver (`cohorra_world_hedge`), 2–4 shock What-If, **`Series v1` Parquet archive (`$29` value) included free**, and **Cohorra Desk Pro (Web & Mac, where available)** at https://cohorra.com/suite / https://app.cohorra.com.
 - **Parquet Archive Packs:** `Series v1` (`$29` standalone; included free on Builder & Scale) and `Full v1` (`$49` standalone).
-- **Enterprise / Commercial Weights:** Custom feeds and commercial weight licensing from `$750/mo` via https://cohorra.com/data#enterprise or `contact@cohorra.com`.
+- **Enterprise:** Dedicated Volterra What-If, X-Ray, and hedge capacity with SLA and custom feeds via https://cohorra.com/pricing or `contact@cohorra.com`.
 
 Full plan details at https://cohorra.com/data and API terms at https://cohorra.com/legal/terms.
 
