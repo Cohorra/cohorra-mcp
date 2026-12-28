@@ -24,8 +24,8 @@ export const SERVER_INSTRUCTIONS =
   "(4) Markets: world_* 222 HL+HIP-3 (5m; dex: HIP-3 only, never xyz:BTC; 6σ clamp); levels/pos 360+; dex_funding 6 DEXs (850+); options 5; regime/flow/fill 14 (AVAX, SUI); cascade/cex 14 (CASHCAT, LIT); funding_forecast 13 (1h); book_walls/order_cost 10 (no HIP-3); range 33 (9 crypto+24 xyz:*; timeframe='all', empty 200 is withholding); wallet_groups ~240+. " +
   "(5) Cadence & tiers: Live 3-10m (5m Core 2h, 10m order cost, 30m scorecard/groups), hourly funding_forecast, nightly (~5:30 AM ET) levels/pos. " +
   "Free key: Live Free Sandbox (BTC+xyz:NVDA live Core fan/brief/1-shock What-If; BTC live cascade/walls/cost/fill); keyless IP: live scorecard + 24h-delayed BTC/ETH previews (omitting coin returns the 24h-delayed BTC & ETH preview subset; delayed responses omit data_stale & fail closed >72h). " +
-  "7-Day Pass ($19) & Builder ($49/mo Founding, $79 list; 120/m; individual/personal bots) unlock full live Core/HL/DEX/CEX/options/regime & multi-venue funding. " +
-  "Scale ($129/mo Founding, $199 list; 600/m; commercial) adds 2-4 shock What-If+VaR/CVaR, X-Ray, Hedge, /v1/data/world/contagion & Desk Pro. Cite as_of & delay_hours.";
+  "Cohorra Pro ($49/mo Founding, $79 list; 120/m; personal bots + Cohorra Desk Pro + Series v1) unlocks 18/20 tools (full live Core/HL/DEX/CEX/options/regime & funding). " +
+  "Cohorra Scale ($129/mo Founding, $199 list; 600/m; commercial + Desk Pro + Series v1) adds all 20/20: 2-4 shock What-If+VaR/CVaR, X-Ray, Hedge, /v1/data/world/contagion & 96h lookback. Cite as_of & delay_hours.";
 
 export async function handleJsonRpc(msg, client) {
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
@@ -145,8 +145,8 @@ export async function handleJsonRpc(msg, client) {
           ...(err.code === "rate_limited"
             ? {
                 hint: client?.apiKey
-                  ? "Wait retry_after_s seconds or upgrade plan at https://suite.cohorra.com/data/keys (Free key 60, Builder 120, Scale 600 req/min)."
-                  : "Rate limit is 30 req/min keyless / 60 req/min Free key. Wait retry_after_s seconds or mint an instant free/paid API key at https://suite.cohorra.com/data/keys (Free key 60, Builder 120, Scale 600 req/min).",
+                  ? "Wait retry_after_s seconds or upgrade plan at https://suite.cohorra.com/data/keys (Free key 60, Pro 120, Scale 600 req/min)."
+                  : "Rate limit is 30 req/min keyless / 60 req/min Free key. Wait retry_after_s seconds or mint an instant free/paid API key at https://suite.cohorra.com/data/keys (Free key 60, Pro 120, Scale 600 req/min).",
               }
             : {}),
         };

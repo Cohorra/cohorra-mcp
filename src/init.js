@@ -944,7 +944,7 @@ export async function runInit(
   }
   if (claudeDesktopSkippedInline) {
     output.write(
-      "Note [Claude Desktop]: GUI apps do not inherit shell env vars or expand ${COHORRA_API_KEY}; configured keyless to avoid writing a plaintext key. Re-run with `--client claude-desktop --write-key` if you want inline Builder/Scale auth in Claude Desktop.\n",
+      "Note [Claude Desktop]: GUI apps do not inherit shell env vars or expand ${COHORRA_API_KEY}; configured keyless to avoid writing a plaintext key. Re-run with `--client claude-desktop --write-key` if you want inline Cohorra Pro / Scale auth in Claude Desktop.\n",
     );
   }
   if (cursorUsedEnvVar) {

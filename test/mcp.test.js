@@ -1175,21 +1175,24 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     }
   }
   const readme = fs.readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
-  assert.match(readme, /Builder\s*\(`\$49\/mo` Founding Launch, list `\$79\/mo`, individual trader & personal live bots\)/i);
-  assert.match(readme, /Scale\s*\(`\$129\/mo` Founding Launch, list `\$199\/mo`, team\/firm commercial license/i);
-  assert.doesNotMatch(readme, /Builder\s*\([^)]*(?<!non-)commercial/i);
-  assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys\?intent=pass_7d/);
+  assert.match(readme, /Cohorra Pro\s*\(`\$49\/mo` or `\$490\/yr` Founding Launch/i);
+  assert.match(readme, /Cohorra Scale\s*\(`\$129\/mo` or `\$1,290\/yr` Founding Launch/i);
+  assert.match(readme, /Enterprise\s*\(`From \$750\/mo`/i);
+  assert.match(readme, /Archive Pack: Full v1.*`\$49` once/i);
+  assert.doesNotMatch(readme, /pass_7d|7-Day Live Pass|7-Day Pass|\$19\b|\$29\b|\$25\/mo|\$50\/mo|\bBuilder\b/i);
+  assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys/);
   assert.match(readme, /https:\/\/cohorra\.com\/data#playground/);
   assert.match(readme, /https:\/\/cohorra\.com\/pricing/);
-  assert.match(readme, /Dedicated Core What-If, X-Ray, and hedge capacity with SLA/);
-  assert.doesNotMatch(readme, /\$750\/mo|commercial weight/i);
+  assert.match(readme, /Core What-If, X-Ray, and hedge capacity with SLA/);
+  assert.doesNotMatch(readme, /commercial weight/i);
   assert.doesNotMatch(readme, /World Model/);
   assert.match(readme, /Data Provided by Databento/);
+  assert.match(readme, /Cohorra is a trade name of Vestige LLC/);
   assert.match(readme, /Live Free Sandbox/);
   assert.match(readme, /CohorraClient/);
   assert.match(readme, /Cohorra Desk Pro/);
 
-  // v0.4.6 schema & Cohorra Core 222-market parity checks.
+  // v0.4.7 schema & Cohorra Core 222-market parity checks.
   const hedgeSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_hedge");
   assert.match(hedgeSpec.description, /Cohorra Core/);
   assert.match(hedgeSpec.description, /222 markets/);
@@ -1567,8 +1570,8 @@ test("K3: CohorraApiError forwards upgrade_url, required, state, and updated 30/
       return new Response(
         JSON.stringify({
           error: "forbidden",
-          words: "Builder tier required for live non-BTC/ETH access.",
-          required: "builder",
+          words: "Cohorra Pro tier required for live non-BTC/ETH access.",
+          required: "pro",
           upgrade_url: "https://suite.cohorra.com/data/keys",
         }),
         { status: 403, headers: { "content-type": "application/json" } },
@@ -1605,7 +1608,7 @@ test("K3: CohorraApiError forwards upgrade_url, required, state, and updated 30/
   const upgBody = JSON.parse(upg.result.content[0].text);
   assert.equal(upgBody.error, "forbidden");
   assert.equal(upgBody.status, 403);
-  assert.equal(upgBody.required, "builder");
+  assert.equal(upgBody.required, "pro");
   assert.equal(upgBody.upgrade_url, "https://suite.cohorra.com/data/keys");
 
   const warm = await handleJsonRpc(
@@ -1625,6 +1628,8 @@ test("K3: CohorraApiError forwards upgrade_url, required, state, and updated 30/
   const rlBody = JSON.parse(rl.result.content[0].text);
   assert.equal(rlBody.error, "rate_limited");
   assert.match(rlBody.hint, /30 req\/min keyless \/ 60 req\/min Free key/);
+  assert.match(rlBody.hint, /Free key 60, Pro 120, Scale 600 req\/min/);
+  assert.doesNotMatch(rlBody.hint, /Builder/);
   assert.doesNotMatch(rlBody.hint, /15 req\/min/);
   assert.doesNotMatch(rlBody.hint, /Free 20/);
 });
@@ -2222,17 +2227,21 @@ test("v0.3.10: compact SERVER_INSTRUCTIONS (<=1850 chars), null map_usd on withh
   assert.equal(rng.fan[0].target_odds.horizon_min, 60);
 });
 
-test("pricing strings in SERVER_INSTRUCTIONS and TOOL_SPECS match Founding Launch rates and 7-Day Pass", () => {
-  assert.match(SERVER_INSTRUCTIONS, /7-Day Pass \(\$19\)/);
-  assert.match(SERVER_INSTRUCTIONS, /Builder \(\$49\/mo Founding, \$79 list/);
-  assert.match(SERVER_INSTRUCTIONS, /Scale \(\$129\/mo Founding, \$199 list/);
-  assert.doesNotMatch(SERVER_INSTRUCTIONS, /Builder \(\$79\/mo/);
-  assert.doesNotMatch(SERVER_INSTRUCTIONS, /Scale \(\$199\/mo/);
+test("pricing strings in SERVER_INSTRUCTIONS and TOOL_SPECS match unified Cohorra Pro and Cohorra Scale plans", () => {
+  assert.match(SERVER_INSTRUCTIONS, /Cohorra Pro \(\$49\/mo Founding, \$79 list/);
+  assert.match(SERVER_INSTRUCTIONS, /Cohorra Scale \(\$129\/mo Founding, \$199 list/);
+  assert.match(SERVER_INSTRUCTIONS, /Cohorra Desk Pro/);
+  assert.doesNotMatch(SERVER_INSTRUCTIONS, /7-Day|pass_7d|\$19\b|\bBuilder\b|Pro \(\$79\/mo|Scale \(\$199\/mo/);
   for (const spec of TOOL_SPECS) {
     assert.doesNotMatch(
       spec.description,
-      /Builder \(\$79\/mo/,
-      `${spec.name} still lists stale Builder ($79/mo) without Founding rate`,
+      /7-Day|pass_7d|\$19\b|\bBuilder\b/,
+      `${spec.name} still references retired 7-Day Pass or Builder tier`,
+    );
+    assert.doesNotMatch(
+      spec.description,
+      /Pro \(\$79\/mo/,
+      `${spec.name} still lists stale Pro ($79/mo) without Founding rate`,
     );
     assert.doesNotMatch(
       spec.description,

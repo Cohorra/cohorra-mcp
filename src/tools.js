@@ -38,7 +38,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_levels",
     description:
-      "Observed Hyperliquid whole-chain liquidation levels by distance band from mark price across 360+ main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for the latest snapshot to minimize tokens; pass up to 24 (Free/Builder) or 96 (Scale) for hourly history. 24h delayed on Free/keyless; nightly hourly chain levels on Builder/Scale.",
+      "Observed Hyperliquid whole-chain liquidation levels by distance band from mark price across 360+ main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for the latest snapshot to minimize tokens; pass up to 24 (Free/Pro) or 96 (Scale) for hourly history. 24h delayed on Free/keyless; nightly hourly chain levels on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -53,7 +53,7 @@ export const TOOL_SPECS = [
           minimum: 1,
           maximum: 96,
           default: 1,
-          description: "Hourly snapshots to include (1-24 on Free/Builder, 1-96 on Scale; default 1 for token-lean latest snapshot).",
+          description: "Hourly snapshots to include (1-24 on Free/Pro, 1-96 on Scale; default 1 for token-lean latest snapshot).",
         },
         as_of: {
           type: "string",
@@ -67,7 +67,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_cascade",
     description:
-      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC (thinly traded markets such as CASHCAT may return null moves with an explicit reason when recent price history is insufficient). Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Builder/Scale.",
+      "Calibrated 30-minute Hyperliquid forced-liquidation estimates for +/-1% and +/-2% moves (30%+ closer live vs static maps). Covered (14 coins): AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC (thinly traded markets such as CASHCAT may return null moves with an explicit reason when recent price history is insufficient). Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -84,7 +84,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_range",
     description:
-      "Calibrated price forecast fan (q10/q25/q50/q75/q90 across horizons), live empirical band coverage, and optional target_price odds (returns honest <=10% / >=90% bounds in outer tails). Covered (33 markets): 9 crypto (AAVE, BTC, DOGE, ETH, LINK, NEAR, SOL, XRP, ZEC) + 24 HIP-3 xyz:* equity/index/commodity perps (e.g. xyz:NVDA, xyz:SP500, xyz:GOLD). Pass timeframe='all' to inspect all active timeframes (default '1h' is often withheld on xyz:* equities). Horizons vary by market: those below our live quality bar are withheld (empty fan on HTTP 200 is not an outage). 24h-delayed BTC/ETH preview on Free/keyless; live on Builder/Scale.",
+      "Calibrated price forecast fan (q10/q25/q50/q75/q90 across horizons), live empirical band coverage, and optional target_price odds (returns honest <=10% / >=90% bounds in outer tails). Covered (33 markets): 9 crypto (AAVE, BTC, DOGE, ETH, LINK, NEAR, SOL, XRP, ZEC) + 24 HIP-3 xyz:* equity/index/commodity perps (e.g. xyz:NVDA, xyz:SP500, xyz:GOLD). Pass timeframe='all' to inspect all active timeframes (default '1h' is often withheld on xyz:* equities). Horizons vary by market: those below our live quality bar are withheld (empty fan on HTTP 200 is not an outage). 24h-delayed BTC/ETH preview on Free/keyless; live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -112,7 +112,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_funding_forecast",
     description:
-      "Hourly probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) and multi-venue venue=binance|okx|all / include_spreads=true (8h/24h HL-vs-CEX forward arb spreads) live on Builder/Scale; 24h-delayed BTC/ETH preview on Free/keyless.",
+      "Hourly probabilistic funding settlement forecast & sign-flip odds. Covered (13 coins): AAVE, ARB, BTC, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC. Default venue=hyperliquid (k=3h, 8h) and multi-venue venue=binance|okx|all / include_spreads=true (8h/24h HL-vs-CEX forward arb spreads) live on Pro/Scale; 24h-delayed BTC/ETH preview on Free/keyless.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -126,12 +126,12 @@ export const TOOL_SPECS = [
           type: "string",
           enum: ["hyperliquid", "binance", "okx", "all"],
           default: "hyperliquid",
-          description: "Venue scope: hyperliquid (default) or binance/okx/all (live on Builder/Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
+          description: "Venue scope: hyperliquid (default) or binance/okx/all (live on Pro/Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
         },
         include_spreads: {
           type: "boolean",
           description:
-            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; live on Builder/Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
+            "Include live & 8h forward HL-vs-CEX funding arb spreads (defaults to true when venue=all, false otherwise; pass false explicitly with venue=all to omit spreads; live on Pro/Scale; 24h-delayed BTC/ETH preview on Free/keyless).",
         },
       },
       required: ["coin"],
@@ -140,7 +140,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_positioning",
     description:
-      "Aggregated Hyperliquid whole-chain market-wide positioning and crowding across 360+ main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for latest snapshot to save tokens; up to 24 (Free/Builder) or 96 (Scale) for hourly trend. 24h delayed on Free/keyless; nightly hourly chain levels on Builder/Scale.",
+      "Aggregated Hyperliquid whole-chain market-wide positioning and crowding across 360+ main & HIP-3 perps (>=5 wallets floor, zero addresses). Pass hours=1 (default) for latest snapshot to save tokens; up to 24 (Free/Pro) or 96 (Scale) for hourly trend. 24h delayed on Free/keyless; nightly hourly chain levels on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -155,7 +155,7 @@ export const TOOL_SPECS = [
           minimum: 1,
           maximum: 96,
           default: 1,
-          description: "Hourly snapshots to include (1-24 on Free/Builder, 1-96 on Scale; default 1 for token-lean latest snapshot).",
+          description: "Hourly snapshots to include (1-24 on Free/Pro, 1-96 on Scale; default 1 for token-lean latest snapshot).",
         },
         as_of: {
           type: "string",
@@ -169,7 +169,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_book_walls",
     description:
-      "Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Builder/Scale.",
+      "Standing Hyperliquid order-book walls with calibrated hold probability and rolling forward verification. Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -186,7 +186,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_order_cost",
     description:
-      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment (null rungs carry an explicit reason such as order_exceeds_book_depth). Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Builder/Scale.",
+      "Precomputed Hyperliquid market-order cost ladders ($50K-$5M, buy/sell) with naive L2 walk, calibrated impact quantiles (+14% lower error), and 30s replenishment (null rungs carry an explicit reason such as order_exceeds_book_depth). Covered (10 liquid crypto perps; HIP-3 excluded): AAVE, AVAX, BTC, DOGE, ETH, HYPE, LINK, SOL, SUI, XRP. Live BTC on Free API Key Sandbox; 24h-delayed BTC/ETH preview keyless; full live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -208,7 +208,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_wallet_groups",
     description:
-      "Experimental anonymized Hyperliquid co-trading wallet groups across ~240+ active markets (>=5 wallets per group, zero addresses): aggregate USD holdings, 24h change, and forced-liquidation levels. Descriptive only; no direction signal. 24h-delayed BTC/ETH-scoped preview on Free/keyless; live on Builder/Scale.",
+      "Experimental anonymized Hyperliquid co-trading wallet groups across ~240+ active markets (>=5 wallets per group, zero addresses): aggregate USD holdings, 24h change, and forced-liquidation levels. Descriptive only; no direction signal. 24h-delayed BTC/ETH-scoped preview on Free/keyless; live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -222,7 +222,7 @@ export const TOOL_SPECS = [
           type: "integer",
           minimum: 1,
           maximum: 100,
-          description: "Optional maximum number of wallet groups to return (1 to 100; default 50 on Builder/Scale, capped at 5 on Free preview).",
+          description: "Optional maximum number of wallet groups to return (1 to 100; default 50 on Pro/Scale, capped at 5 on Free preview).",
         },
       },
     },
@@ -230,7 +230,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_dex_funding",
     description:
-      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 850+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Builder/Scale.",
+      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 850+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -238,7 +238,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional canonical base symbol (e.g. BTC, ETH, SOL, HYPE, PEPE). Omit for full matrix or spreads scan on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
+          description: "Optional canonical base symbol (e.g. BTC, ETH, SOL, HYPE, PEPE). Omit for full matrix or spreads scan on Pro/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
         venue: {
           type: "string",
@@ -269,7 +269,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_cex_context",
     description:
-      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list).",
+      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -277,7 +277,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
+          description: "Optional coin filter from 14 covered coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC). Omit for all 14 on Pro/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -285,7 +285,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_options_regime",
     description:
-      "Multi-venue options regime, dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Multi-venue options regime, dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -293,7 +293,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from BTC, ETH, SOL, XRP, DOGE. Omit for all 5 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
+          description: "Optional coin filter from BTC, ETH, SOL, XRP, DOGE. Omit for all 5 on Pro/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -301,7 +301,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_flow_regime",
     description:
-      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC): 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC): 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -309,7 +309,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
+          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Pro/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -317,7 +317,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_fill_forecast",
     description:
-      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live BTC on Free API Key Sandbox; live all 14 on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview keyless (omitting coin returns the BTC/ETH preview subset).",
+      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live BTC on Free API Key Sandbox; live all 14 on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview keyless (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -325,7 +325,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
+          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 on Pro/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
         side: {
           type: "string",
@@ -338,7 +338,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_regime_state",
     description:
-      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC; regimes: calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on 7-Day Pass ($19), Builder ($49/mo Founding, $79 list) & Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC; regimes: calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -346,7 +346,7 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 + market_summary on Builder/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
+          description: "Optional coin filter from 14 covered HL crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Omit for all 14 + market_summary on Pro/Scale, or for the 24h-delayed BTC/ETH preview subset on Free/keyless.",
         },
       },
     },
@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Cohorra Core calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA with a Free API key (24h-delayed BTC/ETH keyless); live across all 222 markets on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo; individual trader & personal live bots) & Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cohorra Core calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA with a Free API key (24h-delayed BTC/ETH keyless); live across all 222 markets on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo Founding, $199 list).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "Cohorra Core 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock (±25%, top-4 contagion, no portfolio) on BTC & xyz:NVDA with a Free API key, or any of the 222 markets on 7-Day Live Pass ($19 once) / Founding Builder ($49/mo launch rate, list $79/mo; individual trader & personal live bots), or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Founding Scale ($129/mo launch rate, list $199/mo; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion).",
+      "Cohorra Core 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock (±25%, top-4 contagion, no portfolio) on BTC & xyz:NVDA with a Free API key, or any of the 222 markets on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro + personal live bots), or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Cohorra Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -387,7 +387,7 @@ export const TOOL_SPECS = [
         },
         shock_pct: {
           type: "number",
-          description: "Primary 2h shock magnitude in percent (Free sandbox & Builder input limit: -25 to +25; Scale: -45 to +80; effective shock is clamped to 6σ of current 2h volatility).",
+          description: "Primary 2h shock magnitude in percent (Free sandbox & Pro input limit: -25 to +25; Scale: -45 to +80; effective shock is clamped to 6σ of current 2h volatility).",
         },
         shock_2_asset: {
           type: "string",
@@ -424,7 +424,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_brief",
     description:
-      "Live Cohorra Core 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live for BTC & xyz:NVDA with a Free API key; live across all 222 markets on 7-Day Live Pass ($19 once), Founding Builder ($49/mo launch rate, list $79/mo; individual trader & personal live bots) & Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Live Cohorra Core 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live for BTC & xyz:NVDA with a Free API key; live across all 222 markets on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo Founding, $199 list).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -441,7 +441,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_xray",
     description:
-      "Cohorra Core Portfolio Diversification X-Ray over 222 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cohorra Core Portfolio Diversification X-Ray over 222 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Cohorra Scale ($129/mo Founding, $199 list).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -465,7 +465,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_hedge",
     description:
-      "Cohorra Core cross-asset portfolio hedge over 222 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Founding Scale ($129/mo launch rate, list $199/mo).",
+      "Cohorra Core cross-asset portfolio hedge over 222 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Cohorra Scale ($129/mo Founding, $199 list).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -551,10 +551,10 @@ export const PROMPT_SPECS = [
   },
   {
     name: "world_shock_stress",
-    description: "Run scorecard + parallel Cohorra Core 2h baseline probability fan and What-If cross-asset shock contagion (Free API key sandbox for BTC/xyz:NVDA; all 222 markets on Builder/Scale).",
+    description: "Run scorecard + parallel Cohorra Core 2h baseline probability fan and What-If cross-asset shock contagion (Free API key sandbox for BTC/xyz:NVDA; all 222 markets on Pro/Scale).",
     arguments: [
       { name: "shock_asset", description: "Primary shocked asset across 222 Cohorra Core markets (bare or dex: prefix, e.g. BTC, ETH, SOL, NVDA, xyz:NVDA, GOLD)", required: true },
-      { name: "shock_pct", description: "2h shock magnitude in percent (Free sandbox & Builder: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
+      { name: "shock_pct", description: "2h shock magnitude in percent (Free sandbox & Pro: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
       { name: "coin", description: "Optional target asset whose shocked 2h fan to inspect (defaults to shock_asset)", required: false },
     ],
   },
@@ -650,7 +650,7 @@ export function renderPrompt(name, args = {}) {
             text:
               `Run a cross-venue funding arbitrage and consensus scan focused on ${coin}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
-              `2) Call in parallel: cohorra_dex_funding(coin="${coin}", view="spreads", min_oi_usd=1000000, limit=15) (Builder/Scale can omit coin to scan all markets), cohorra_funding_forecast(coin="${coin}", venue="all", include_spreads=true), and cohorra_cex_context(coin="${coin}"). ` +
+              `2) Call in parallel: cohorra_dex_funding(coin="${coin}", view="spreads", min_oi_usd=1000000, limit=15) (Pro/Scale can omit coin to scan all markets), cohorra_funding_forecast(coin="${coin}", venue="all", include_spreads=true), and cohorra_cex_context(coin="${coin}"). ` +
               `3) Highlight the top liquid cross-DEX spreads (min leg OI >= $1M), compare HL vs Binance/OKX 8h forward funding spread compression & flip odds, and summarize OI share & spot-perp basis. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
@@ -669,7 +669,7 @@ export function renderPrompt(name, args = {}) {
             text:
               `Build a cross-market 4h volatility, options dealer-gamma, and macro catalyst regime check focused on ${coin}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
-              `2) Call in parallel: cohorra_regime_state(coin="${coin}") (Builder/Scale can omit coin for all 14 + market_summary), cohorra_options_regime(coin="${coin}"), and cohorra_range(coin="${coin}", timeframe="all"). ` +
+              `2) Call in parallel: cohorra_regime_state(coin="${coin}") (Pro/Scale can omit coin for all 14 + market_summary), cohorra_options_regime(coin="${coin}"), and cohorra_range(coin="${coin}", timeframe="all"). ` +
               `3) Synthesize the 4h stress regime & score, 5m flow-toxicity summary, dealer GEX flip/walls, 25d skew, IV-vs-RV VRP, 24h implied move, US spot ETF flows, upcoming CPI/Jobs/FOMC proximity, and available Range q10/q50/q90 bands. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
@@ -692,7 +692,7 @@ export function renderPrompt(name, args = {}) {
               `Run a 222-market Cohorra Core 2h stress test shocking ${shockAsset} by ${shockLabel} over 2 hours and inspecting ${target}. ` +
               `1) Call cohorra_scorecard first (skip if already checked). ` +
               `2) Call in parallel: cohorra_world_fan(coin="${target}") and cohorra_world_what_if(shock_asset="${shockAsset}", shock_pct=${shockPct}, coin="${target}"). ` +
-              `3) Compare the baseline vs shocked 2h q10/q50/q90 fan for ${target}, highlight any clamp_notice (6σ cap), rank the top contagion movers (top-4 on Builder, top-12 + sector summary on Scale), and note that this is a scenario, not a forecast that the shock will happen. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
+              `3) Compare the baseline vs shocked 2h q10/q50/q90 fan for ${target}, highlight any clamp_notice (6σ cap), rank the top contagion movers (top-4 on Pro, top-12 + sector summary on Scale), and note that this is a scenario, not a forecast that the shock will happen. Always cite as_of and delay_hours, and clearly disclose when Free-tier responses are 24h delayed.`,
           },
         },
       ],
