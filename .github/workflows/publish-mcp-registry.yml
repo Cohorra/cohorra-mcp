@@ -21,18 +21,34 @@ jobs:
             | tar -xz -C "$RUNNER_TEMP" mcp-publisher
           chmod +x "$RUNNER_TEMP/mcp-publisher"
 
+      - name: Wait for npm package propagation
+        run: |
+          VER="$(node -p "require('./package.json').version")"
+          echo "Waiting for @cohorra/mcp@${VER} on registry.npmjs.org..."
+          for i in $(seq 1 18); do
+            STATUS="$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@cohorra%2Fmcp/${VER}")"
+            if [ "$STATUS" = "200" ]; then
+              echo "npm registry returned 200 for @cohorra/mcp@${VER} on check ${i}"
+              exit 0
+            fi
+            echo "check ${i}/18: status=${STATUS}, sleeping 10s..."
+            sleep 10
+          done
+          echo "Timed out waiting for @cohorra/mcp@${VER} on npm after 180s" >&2
+          exit 1
+
       - name: Authenticate via GitHub OIDC and publish
         run: |
           "$RUNNER_TEMP/mcp-publisher" login github-oidc
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$RUNNER_TEMP/mcp-publisher" publish; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              backoff=$((attempt * 10))
+            if [ "$attempt" -lt 5 ]; then
+              backoff=$((attempt * 15))
               echo "mcp-publisher publish attempt $attempt failed; retrying in ${backoff}s..." >&2
               sleep "$backoff"
             fi
           done
-          echo "mcp-publisher publish failed after 3 attempts" >&2
+          echo "mcp-publisher publish failed after 5 attempts" >&2
           exit 1
