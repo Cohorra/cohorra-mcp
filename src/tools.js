@@ -230,7 +230,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_dex_funding",
     description:
-      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 6 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster — 850+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Pro/Scale.",
+      "Live normalized 8h funding rates (bp/8h & APR %), single-sided OI, and cross-DEX funding arbitrage spreads across 7 permissionless perp DEXs (Hyperliquid, Lighter, Paradex, dYdX v4, Extended, Aster, Aevo — 850+ canonical coins; Aster reports funding without OI). Pass coin for one asset or view=spreads for top live arb pairs. 24h-delayed BTC/ETH preview on Free (omitting coin on Free returns the BTC/ETH preview subset); live on Pro/Scale.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -242,7 +242,7 @@ export const TOOL_SPECS = [
         },
         venue: {
           type: "string",
-          enum: ["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster"],
+          enum: ["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster", "aevo"],
           description: "Optional DEX venue filter.",
         },
         view: {
@@ -537,7 +537,7 @@ export const PROMPT_SPECS = [
   },
   {
     name: "cross_venue_arb_scan",
-    description: "Scan live cross-DEX funding arbitrage spreads (6 permissionless DEXs) paired with HL-vs-CEX forward funding spreads and cross-venue OI/basis consensus.",
+    description: "Scan live cross-DEX funding arbitrage spreads (7 permissionless DEXs) paired with HL-vs-CEX forward funding spreads and cross-venue OI/basis consensus.",
     arguments: [
       { name: "coin", description: "Optional focus coin for forward spreads & CEX consensus (default BTC; BTC/ETH preview on Free)", required: false },
     ],
@@ -899,7 +899,7 @@ export function summarize(toolName, data) {
           bs && bs.long_venue && bs.short_venue
             ? `best spread: long ${bs.long_venue} / short ${bs.short_venue} ${isFiniteNum(bs.spread_bp_per_8h) ? `${bs.spread_bp_per_8h} bp/8h` : "—"} (${isFiniteNum(bs.spread_apr_pct) ? `${bs.spread_apr_pct}% APR` : "—"}, min leg OI ${fmtUsd(bs.min_leg_oi_usd)})`
             : "best spread: —";
-        return `6-DEX funding & OI (${data.coin ?? "coin"}): ${nQuoted} venue(s) quoted, ${spreadText}`;
+        return `7-DEX funding & OI (${data.coin ?? "coin"}): ${nQuoted} venue(s) quoted, ${spreadText}`;
       }
       if (data.markets && typeof data.markets === "object" && !Array.isArray(data.markets)) {
         const nMarkets = isFiniteNum(data.markets_count) ? data.markets_count : Object.keys(data.markets).length;
@@ -907,7 +907,7 @@ export function summarize(toolName, data) {
           ? data.venues_ok
           : Object.keys(data.venues ?? {}).length;
         const nSpreads = Array.isArray(data.spreads) ? data.spreads.length : 0;
-        return `6-DEX funding & OI (matrix): ${nMarkets} market(s) across ${nVenues} venue(s), ${nSpreads} spread(s)`;
+        return `7-DEX funding & OI (matrix): ${nMarkets} market(s) across ${nVenues} venue(s), ${nSpreads} spread(s)`;
       }
       const nSpreads = Array.isArray(data.spreads) ? data.spreads.length : (isFiniteNum(data.count) ? data.count : 0);
       const nVenues = isFiniteNum(data.venues_ok)
@@ -920,7 +920,7 @@ export function summarize(toolName, data) {
         top && top.coin && top.long_venue && top.short_venue
           ? `; top: ${top.coin} long ${top.long_venue} / short ${top.short_venue} (${isFiniteNum(top.spread_apr_pct) ? `${top.spread_apr_pct}% APR` : "—"})`
           : "";
-      return `6-DEX funding & OI (${data.coin ?? data.view ?? "all"}): ${nVenues} venue(s), ${nSpreads} spread(s)${topText}`;
+      return `7-DEX funding & OI (${data.coin ?? data.view ?? "all"}): ${nVenues} venue(s), ${nSpreads} spread(s)${topText}`;
     }
     case "cohorra_cex_context": {
       if (data.coins && typeof data.coins === "object" && !Array.isArray(data.coins) && !data.coin) {
@@ -1214,8 +1214,8 @@ export async function callTool(client, name, args = {}) {
     case "cohorra_dex_funding": {
       const coin = args.coin ? normalizeCoin(args.coin) : "";
       const venue = args.venue ? String(args.venue).trim().toLowerCase() : "";
-      if (venue && !["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster"].includes(venue)) {
-        throw new InvalidArgumentsError("venue must be one of hyperliquid, lighter, paradex, dydx, extended, aster");
+      if (venue && !["hyperliquid", "lighter", "paradex", "dydx", "extended", "aster", "aevo"].includes(venue)) {
+        throw new InvalidArgumentsError("venue must be one of hyperliquid, lighter, paradex, dydx, extended, aster, aevo");
       }
       const view = args.view ? String(args.view).trim().toLowerCase() : "";
       if (view && view !== "matrix" && view !== "spreads") {

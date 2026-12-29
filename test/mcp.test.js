@@ -201,7 +201,7 @@ test("all 20 tools execute cleanly in fixtures mode with live Edge wire shapes",
   assert.equal(Object.keys(dex.structuredContent.by_venue).length, 6);
   assert.equal(dex.structuredContent.best_spread.long_venue, "dydx");
   assert.equal(dex.structuredContent.best_spread.short_venue, "extended");
-  assert.match(dex.content[0].text, /6-DEX funding & OI \(BTC\): 6 venue\(s\) quoted, best spread: long dydx \/ short extended 1\.04 bp\/8h \(11\.39% APR, min leg OI \$11\.49M\)/);
+  assert.match(dex.content[0].text, /7-DEX funding & OI \(BTC\): 6 venue\(s\) quoted, best spread: long dydx \/ short extended 1\.04 bp\/8h \(11\.39% APR, min leg OI \$11\.49M\)/);
 
   const cex = await callTool(client, "cohorra_cex_context", { coin: "BTC" });
   assert.equal(cex.structuredContent.product, "cohorra_cex_context");
@@ -693,14 +693,18 @@ test("Cross-venue tools (dex_funding, cex_context, multi-venue funding_forecast)
   const client = new CohorraClient({ mode: "api", apiUrl: "https://edge.cohorra.com", fetchImpl: mockFetch, cacheEnabled: false });
 
   const spreads = await callTool(client, "cohorra_dex_funding", { view: "spreads", min_oi_usd: 2000000, limit: 10 });
-  assert.match(spreads.content[0].text, /6-DEX funding & OI \(spreads\): 6 venue\(s\), 1 spread\(s\); top: SOL long extended \/ short hyperliquid \(21\.9% APR\)/);
+  assert.match(spreads.content[0].text, /7-DEX funding & OI \(spreads\): 6 venue\(s\), 1 spread\(s\); top: SOL long extended \/ short hyperliquid \(21\.9% APR\)/);
   assert.match(seenUrls.at(-1), /view=spreads&min_oi_usd=2000000&limit=10/);
 
   const matrix = await callTool(client, "cohorra_dex_funding", { view: "matrix" });
-  assert.match(matrix.content[0].text, /6-DEX funding & OI \(matrix\): 2 market\(s\) across 6 venue\(s\), 0 spread\(s\)/);
+  assert.match(matrix.content[0].text, /7-DEX funding & OI \(matrix\): 2 market\(s\) across 6 venue\(s\), 0 spread\(s\)/);
 
   const singleDexNoSpread = await callTool(client, "cohorra_dex_funding", { coin: "ETH" });
-  assert.match(singleDexNoSpread.content[0].text, /6-DEX funding & OI \(ETH\): 1 venue\(s\) quoted, best spread: —/);
+  assert.match(singleDexNoSpread.content[0].text, /7-DEX funding & OI \(ETH\): 1 venue\(s\) quoted, best spread: —/);
+
+  const aevoVenue = await callTool(client, "cohorra_dex_funding", { coin: "BTC", venue: "aevo" });
+  assert.equal(seenUrls.at(-1), "https://edge.cohorra.com/v1/data/dex/funding?coin=BTC&venue=aevo");
+  assert.equal(aevoVenue.structuredContent.product, "cohorra_dex_funding");
 
   const cexAll = await callTool(client, "cohorra_cex_context", {});
   assert.equal(cexAll.structuredContent.coins_count, 2);
@@ -1259,6 +1263,15 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.equal("default" in ffSpec.inputSchema.properties.include_spreads, false);
   const dexSpec = TOOL_SPECS.find((t) => t.name === "cohorra_dex_funding");
   assert.equal(dexSpec.inputSchema.properties.min_oi_usd.default, 1000000);
+  assert.deepEqual(dexSpec.inputSchema.properties.venue.enum, [
+    "hyperliquid",
+    "lighter",
+    "paradex",
+    "dydx",
+    "extended",
+    "aster",
+    "aevo",
+  ]);
 });
 
 test("normalizeLevels tracks privacy-withheld bands instead of treating null as $0 and preserves missing_band", async () => {
@@ -2551,6 +2564,6 @@ test("v0.3.12 CLI --api-key emits stderr deprecation warning and README/workflow
   // Workflow pins actions/checkout by 40-char SHA and includes retry loop around mcp-publisher publish.
   const wf = readFileSync(path.join(PKG_ROOT, ".github", "workflows", "publish-mcp-registry.yml"), "utf8");
   assert.match(wf, /actions\/checkout@[0-9a-f]{40}/);
-  assert.match(wf, /for attempt in 1 2 3;/);
+  assert.match(wf, /for attempt in 1 2 3(?: 4 5)?;/);
   assert.match(wf, /mcp-publisher.*publish/);
 });
