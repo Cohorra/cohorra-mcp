@@ -145,8 +145,8 @@ export async function handleJsonRpc(msg, client) {
           ...(err.code === "rate_limited"
             ? {
                 hint: client?.apiKey
-                  ? "Wait retry_after_s seconds or upgrade plan at https://suite.cohorra.com/data/keys (Free key 60, Pro 120, Scale 600 req/min)."
-                  : "Rate limit is 30 req/min keyless / 60 req/min Free key. Wait retry_after_s seconds or mint an instant free/paid API key at https://suite.cohorra.com/data/keys (Free key 60, Pro 120, Scale 600 req/min).",
+                  ? "Wait retry_after_s seconds or upgrade plan at https://cohorra.com/portal/keys (Free key 60, Pro 120, Scale 600 req/min)."
+                  : "Rate limit is 30 req/min keyless / 60 req/min Free key. Wait retry_after_s seconds or mint an instant free/paid API key at https://cohorra.com/portal/keys (Free key 60, Pro 120, Scale 600 req/min).",
               }
             : {}),
         };

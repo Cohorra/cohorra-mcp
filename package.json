@@ -1,7 +1,7 @@
 {
   "name": "@cohorra/mcp",
   "mcpName": "io.github.Cohorra/cohorra-mcp",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Model Context Protocol (MCP) server, CLI, and ESM client for Cohorra Core (222-market cross-asset neural market model) and calibrated execution & microstructure models.",
   "type": "module",
   "license": "MIT",

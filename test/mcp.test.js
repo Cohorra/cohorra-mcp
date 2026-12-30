@@ -327,7 +327,7 @@ test("API mode supports keyless 24h-delayed reads, Bearer auth on paid routes, a
   const errBody = JSON.parse(limited.result.content[0].text);
   assert.equal(errBody.error, "rate_limited");
   assert.equal(errBody.retry_after_s, 30);
-  assert.match(errBody.hint, /suite\.cohorra\.com\/data\/keys/);
+  assert.match(errBody.hint, /cohorra\.com\/portal\/keys/);
 });
 
 test("CohorraClient caches responses within TTL, deduplicates concurrent calls, and never caches 429 errors", async () => {
@@ -1184,7 +1184,9 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   assert.match(readme, /Enterprise\s*\(`From \$750\/mo`/i);
   assert.match(readme, /Archive Pack: Full v1.*`\$49` once/i);
   assert.doesNotMatch(readme, /pass_7d|7-Day Live Pass|7-Day Pass|\$19\b|\$29\b|\$25\/mo|\$50\/mo|\bBuilder\b/i);
-  assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys/);
+  assert.match(readme, /https:\/\/cohorra\.com\/portal\/keys/);
+  assert.match(readme, /https:\/\/cohorra\.com\/desk/);
+  assert.doesNotMatch(readme, /suite\.cohorra\.com|cohorra\.com\/suite/);
   assert.match(readme, /https:\/\/cohorra\.com\/data#playground/);
   assert.match(readme, /https:\/\/cohorra\.com\/pricing/);
   assert.match(readme, /Core What-If, X-Ray, and hedge capacity with SLA/);
@@ -1585,7 +1587,7 @@ test("K3: CohorraApiError forwards upgrade_url, required, state, and updated 30/
           error: "forbidden",
           words: "Cohorra Pro tier required for live non-BTC/ETH access.",
           required: "pro",
-          upgrade_url: "https://suite.cohorra.com/data/keys",
+          upgrade_url: "https://cohorra.com/portal/keys",
         }),
         { status: 403, headers: { "content-type": "application/json" } },
       );
@@ -1622,7 +1624,7 @@ test("K3: CohorraApiError forwards upgrade_url, required, state, and updated 30/
   assert.equal(upgBody.error, "forbidden");
   assert.equal(upgBody.status, 403);
   assert.equal(upgBody.required, "pro");
-  assert.equal(upgBody.upgrade_url, "https://suite.cohorra.com/data/keys");
+  assert.equal(upgBody.upgrade_url, "https://cohorra.com/portal/keys");
 
   const warm = await handleJsonRpc(
     { jsonrpc: "2.0", id: 302, method: "tools/call", params: { name: "cohorra_hl_cascade", arguments: { coin: "WARM" } } },
@@ -1833,7 +1835,9 @@ test("K8 & K9: fixtures mark state:'fixture' + sample_fixture:true (never state:
   assert.match(walls.content[0].text, /^\[FIXTURE — offline sample data, not live Cohorra API\]/);
 
   const readme = readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
-  assert.match(readme, /https:\/\/suite\.cohorra\.com\/data\/keys/);
+  assert.match(readme, /https:\/\/cohorra\.com\/portal\/keys/);
+  assert.match(readme, /https:\/\/cohorra\.com\/desk/);
+  assert.doesNotMatch(readme, /suite\.cohorra\.com|cohorra\.com\/suite/);
   assert.doesNotMatch(readme, /API key from https:\/\/cohorra\.com\/data(?!\/)/);
   assert.match(readme, /30\/min keyless/);
   assert.match(readme, /60\/min Free key/);
@@ -1968,7 +1972,7 @@ test("B1: data_age_s passes through all normalized tools + book walls allowlist,
         JSON.stringify({
           error: "plan_required",
           required: "builder",
-          upgrade_url: "https://suite.cohorra.com/data/billing",
+          upgrade_url: "https://cohorra.com/portal/billing",
           preview_coins: ["BTC", "ETH"],
           words: "Free preview covers BTC and ETH only.",
         }),
@@ -1999,6 +2003,7 @@ test("B1: data_age_s passes through all normalized tools + book walls allowlist,
   assert.equal(forbiddenBody.error, "forbidden");
   assert.equal(forbiddenBody.status, 403);
   assert.equal(forbiddenBody.required, "builder");
+  assert.equal(forbiddenBody.upgrade_url, "https://cohorra.com/portal/billing");
   assert.deepEqual(forbiddenBody.preview_coins, ["BTC", "ETH"]);
   assert.equal("covered_coins" in forbiddenBody, false);
 });

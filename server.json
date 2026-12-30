@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Cohorra/cohorra-mcp",
   "description": "20 quant MCP tools: Cohorra Core (222 markets), HL execution, cascades, options & 7-DEX.",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "websiteUrl": "https://cohorra.com/data/docs",
   "repository": {
     "url": "https://github.com/Cohorra/cohorra-mcp",
@@ -12,14 +12,14 @@
     {
       "registryType": "npm",
       "identifier": "@cohorra/mcp",
-      "version": "0.4.8",
+      "version": "0.4.9",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "COHORRA_API_KEY",
-          "description": "Optional API key from https://suite.cohorra.com/data/keys (Free key unlocks Live Free Sandbox on BTC/xyz:NVDA; omit for keyless 24h-delayed Free tier + live scorecard; Cohorra Pro / Scale for full live data: updated every 3-10 min for live models/book/DEX/CEX, 5m Cohorra Core, hourly funding forecasts, nightly (~5:30 AM ET) hourly chain levels)",
+          "description": "Optional API key from https://cohorra.com/portal/keys (Free key unlocks Live Free Sandbox on BTC/xyz:NVDA; omit for keyless 24h-delayed Free tier + live scorecard; Cohorra Pro / Scale for full live data: updated every 3-10 min for live models/book/DEX/CEX, 5m Cohorra Core, hourly funding forecasts, nightly (~5:30 AM ET) hourly chain levels)",
           "isRequired": false,
           "isSecret": true
         }
