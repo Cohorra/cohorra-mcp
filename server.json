@@ -19,7 +19,7 @@
       "environmentVariables": [
         {
           "name": "COHORRA_API_KEY",
-          "description": "Optional API key from https://cohorra.com/portal/keys (Free key unlocks Live Free Sandbox on BTC/xyz:NVDA; omit for keyless 24h-delayed Free tier + live scorecard; Cohorra Pro / Scale for full live data: updated every 3-10 min for live models/book/DEX/CEX, 5m Cohorra Core, hourly funding forecasts, nightly (~5:30 AM ET) hourly chain levels)",
+          "description": "Optional API key from https://cohorra.com/portal/keys (Free key unlocks Live Free Sandbox on BTC execution models + 24h-delayed BTC/ETH Core previews; omit for keyless 24h-delayed Free tier + live scorecard; paid Cohorra Pro / Scale for full live data: updated every 3-10 min for live execution/book/DEX/CEX models, 15m Cohorra Core with 1h-24h cones, hourly funding forecasts, nightly (~5:30 AM ET) hourly chain levels)",
           "isRequired": false,
           "isSecret": true
         }

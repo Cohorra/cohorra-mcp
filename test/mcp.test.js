@@ -1214,22 +1214,37 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
   const fanSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_fan");
   assert.match(fanSpec.description, /Cohorra Core/);
   assert.match(fanSpec.description, /222 Hyperliquid crypto/);
-  assert.match(fanSpec.description, /15m\/1h\/2h\/4h\/24h return & price cones/);
+  assert.match(fanSpec.description, /1h\/2h\/4h\/24h return & price cones/);
+  assert.match(fanSpec.description, /updated every 15 min/);
+  assert.doesNotMatch(fanSpec.description, /updated every 5 min|15m\/1h\/2h\/4h\/24h|Live BTC & xyz:NVDA/);
   assert.match(fanSpec.description, /FARTCOIN/);
   const whatIfSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_what_if");
   assert.match(whatIfSpec.description, /Cohorra Core 2h What-If/);
   assert.match(whatIfSpec.description, /222 Hyperliquid crypto/);
   assert.match(whatIfSpec.description, /221-market contagion/);
+  assert.match(whatIfSpec.description, /updated every 15 min/);
+  assert.doesNotMatch(whatIfSpec.description, /on BTC & xyz:NVDA with a Free API key|Free sandbox & Pro/i);
   const briefSpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_brief");
   assert.match(briefSpec.description, /Cohorra Core 2h cross-asset Risk Brief/);
   assert.match(briefSpec.description, /222 Hyperliquid crypto/);
+  assert.match(briefSpec.description, /updated every 15 min/);
+  assert.doesNotMatch(briefSpec.description, /Live for BTC & xyz:NVDA with a Free API key/i);
   const xraySpec = TOOL_SPECS.find((t) => t.name === "cohorra_world_xray");
   assert.match(xraySpec.description, /Cohorra Core Portfolio Diversification X-Ray over 222 markets/);
+  assert.match(xraySpec.description, /updated every 15 min/);
   const stressPrompt = PROMPT_SPECS.find((p) => p.name === "world_shock_stress");
   assert.match(stressPrompt.description, /Cohorra Core 2h/);
   assert.match(stressPrompt.description, /222 markets/);
+  assert.match(stressPrompt.description, /updated every 15 min/);
+  assert.doesNotMatch(stressPrompt.description, /Free API key sandbox for BTC\/xyz:NVDA/i);
   assert.match(SERVER_INSTRUCTIONS, /222-market Cohorra Core/);
-  assert.match(SERVER_INSTRUCTIONS, /world_\* 222 HL\+HIP-3/);
+  assert.match(SERVER_INSTRUCTIONS, /1h-24h cones/);
+  assert.doesNotMatch(SERVER_INSTRUCTIONS, /15m-24h cones|\b5m Core 2h|BTC\+xyz:NVDA/);
+  assert.match(SERVER_INSTRUCTIONS, /world_\* 222 HL\+HIP-3 \(15m;/);
+  assert.match(SERVER_INSTRUCTIONS, /15m Core 2h/);
+  assert.match(readme, /1h–24h cones/);
+  assert.match(readme, /Live \(15m\)/);
+  assert.doesNotMatch(readme, /15m–24h cones|15m\/1h\/2h\/4h\/24h|\b5m for Cohorra Core|`5m` for Cohorra Core|Live \(5m\)|Live Sandbox \(`BTC`, `xyz:NVDA`\)|Live Sandbox \(1 shock: `BTC`, `xyz:NVDA`\)|`BTC` \+ `xyz:NVDA` live/);
   const dexSpecSync = TOOL_SPECS.find((t) => t.name === "cohorra_dex_funding");
   assert.match(dexSpecSync.description, /850\+/);
   assert.doesNotMatch(dexSpecSync.description, /900\+/);
@@ -1251,6 +1266,7 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     ].join("|"),
     "i",
   );
+  const propAlphaRe = /\bkalshi\b|\bCWSK\b|\bliq_radar\b|world_pro_skewt|world_pro_paths_owner|\bowner_fast\b|\bPro\s+v3[1-9]\+?|\bprop_alpha\b/i;
   for (const [label, body] of [
     ["README.md", readme],
     ["package.json", pkgJson],
@@ -1262,7 +1278,10 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     assert.equal(body.includes("<60s"), false, `${label} must not claim <60s freshness`);
     assert.equal(body.includes("wallet_track_record"), false, `${label} must not leak wallet_track_record`);
     assert.doesNotMatch(body, staleBrandRe, `${label} must not contain stale retired branding or market count`);
+    assert.doesNotMatch(body, propAlphaRe, `${label} must not leak proprietary alpha tokens`);
   }
+  assert.match(serverJson, /15m Cohorra Core with 1h-24h cones/);
+  assert.doesNotMatch(serverJson, /\b5m Cohorra Core|BTC\/xyz:NVDA/);
 
   // Schema alignment: include_spreads has no default: true; min_oi_usd defaults to 1000000.
   const ffSpec = TOOL_SPECS.find((t) => t.name === "cohorra_funding_forecast");

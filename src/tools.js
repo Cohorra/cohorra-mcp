@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Cohorra Core calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA with a Free API key (24h-delayed BTC/ETH keyless); live across all 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo).",
+      "Cohorra Core calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 15 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). 24h-delayed BTC/ETH previews on Free/keyless (live Cohorra Core requires paid Pro/Scale and is excluded from the unpaid trial and Free API sandbox); live across all 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -363,7 +363,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Covered HL crypto or HIP-3 symbol (222 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FARTCOIN, or bare/dex: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC & xyz:NVDA live with a Free API key, BTC/ETH 24h delayed keyless).",
+          description: "Covered HL crypto or HIP-3 symbol (222 markets; bare for crypto e.g. BTC, ETH, SOL, HYPE, FARTCOIN, or bare/dex: for HIP-3 e.g. NVDA, xyz:NVDA, GOLD; never xyz:BTC; default BTC; BTC/ETH 24h-delayed preview on Free/keyless; live requires paid Pro/Scale).",
         },
       },
     },
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "Cohorra Core 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock (±25%, top-4 contagion, no portfolio) on BTC & xyz:NVDA with a Free API key, or any of the 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots), or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Cohorra Scale ($129/mo; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion).",
+      "Cohorra Core 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 15 min; a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): requires paid Cohorra Pro ($49/mo; excluded from Free API sandbox and unpaid trial; includes Desk Pro + personal live bots) for live 1-shock (±25%, top-4 contagion, no portfolio) across all 222 markets, or Cohorra Scale ($129/mo; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion) for up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -379,15 +379,15 @@ export const TOOL_SPECS = [
       properties: {
         coin: {
           type: "string",
-          description: "Optional target market to inspect the shocked 2h fan (bare or dex: prefix; defaults to shock_asset; BTC/xyz:NVDA on Free API key).",
+          description: "Optional target market to inspect the shocked 2h fan (bare or dex: prefix; defaults to shock_asset; paid Pro/Scale).",
         },
         shock_asset: {
           type: "string",
-          description: "Primary asset to shock (222 covered markets, bare or dex: prefix e.g. BTC, ETH, SOL, NVDA, xyz:NVDA; BTC/xyz:NVDA on Free API key).",
+          description: "Primary asset to shock (222 covered markets, bare or dex: prefix e.g. BTC, ETH, SOL, NVDA, xyz:NVDA; paid Pro/Scale).",
         },
         shock_pct: {
           type: "number",
-          description: "Primary 2h shock magnitude in percent (Free sandbox & Pro input limit: -25 to +25; Scale: -45 to +80; effective shock is clamped to 6σ of current 2h volatility).",
+          description: "Primary 2h shock magnitude in percent (Pro input limit: -25 to +25; Scale: -45 to +80; effective shock is clamped to 6σ of current 2h volatility).",
         },
         shock_2_asset: {
           type: "string",
@@ -424,7 +424,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_brief",
     description:
-      "Live Cohorra Core 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live for BTC & xyz:NVDA with a Free API key; live across all 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo).",
+      "Live Cohorra Core 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 15 min): risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Requires paid Cohorra Pro ($49/mo; includes Desk Pro + personal live bots) or Cohorra Scale ($129/mo) across all 222 markets (excluded from Free API sandbox and unpaid trial).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -433,7 +433,7 @@ export const TOOL_SPECS = [
         coin: {
           type: "string",
           default: "BTC",
-          description: "Anchor market for risk drivers and brief (222 covered markets, bare or dex: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC; BTC & xyz:NVDA live with a Free API key).",
+          description: "Anchor market for risk drivers and brief (222 covered markets, bare or dex: for HIP-3 e.g. BTC, ETH, SOL, xyz:NVDA, GOLD; default BTC; paid Pro/Scale).",
         },
       },
     },
@@ -441,7 +441,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_xray",
     description:
-      "Cohorra Core Portfolio Diversification X-Ray over 222 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Cohorra Scale ($129/mo).",
+      "Cohorra Core Portfolio Diversification X-Ray over 222 markets and the next 2h (updated every 15 min): effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires paid Cohorra Scale ($129/mo; excluded from Free API sandbox and unpaid trial).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -465,7 +465,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_hedge",
     description:
-      "Cohorra Core cross-asset portfolio hedge over 222 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Cohorra Scale ($129/mo).",
+      "Cohorra Core cross-asset portfolio hedge over 222 markets and the next 2h (updated every 15 min): hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires paid Cohorra Scale ($129/mo; excluded from Free API sandbox and unpaid trial).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -551,10 +551,10 @@ export const PROMPT_SPECS = [
   },
   {
     name: "world_shock_stress",
-    description: "Run scorecard + parallel Cohorra Core 2h baseline probability fan and What-If cross-asset shock contagion (Free API key sandbox for BTC/xyz:NVDA; all 222 markets on Pro/Scale).",
+    description: "Run scorecard + parallel Cohorra Core 2h baseline probability fan and What-If cross-asset shock contagion (live on paid Pro/Scale across all 222 markets, updated every 15 min; excluded from Free API sandbox and unpaid trial; Free gets 24h-delayed BTC/ETH fan previews only).",
     arguments: [
       { name: "shock_asset", description: "Primary shocked asset across 222 Cohorra Core markets (bare or dex: prefix, e.g. BTC, ETH, SOL, NVDA, xyz:NVDA, GOLD)", required: true },
-      { name: "shock_pct", description: "2h shock magnitude in percent (Free sandbox & Pro: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
+      { name: "shock_pct", description: "2h shock magnitude in percent (Pro: -25 to +25; Scale: -45 to +80, e.g. -10)", required: true },
       { name: "coin", description: "Optional target asset whose shocked 2h fan to inspect (defaults to shock_asset)", required: false },
     ],
   },
