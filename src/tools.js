@@ -269,7 +269,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_cex_context",
     description:
-      "Derived cross-venue market consensus across Hyperliquid, Binance, Bybit, and OKX (14 liquid crypto coins: AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list).",
+      "Derived cross-venue market consensus across 6 venues (Hyperliquid, Binance, Bybit, OKX, Bitfinex & HTX) for 14 liquid crypto coins (AAVE, ARB, BTC, CASHCAT, DOGE, ETH, HYPE, LINK, LIT, NEAR, SOL, XMR, XRP, ZEC; zero raw ticks): OI-weighted funding, HL-vs-CEX spread, OI share %, derived spot-perp basis (bps), aggregate liquidation pressure, and blended crowd positioning. 24h-delayed BTC/ETH preview on Free/keyless (omitting coin returns the BTC/ETH preview subset); live (updated every 3-10 min) on Cohorra Pro ($49/mo; includes Desk Pro) & Cohorra Scale ($129/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -285,7 +285,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_options_regime",
     description:
-      "Multi-venue options regime, dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Multi-venue options regime, dealer gamma (GEX flip, call/put walls, near max pain), ATM IV term structure (7d/30d/60d/90d), 25-delta skew & butterfly, IV-vs-RV volatility risk premium, 24h IV-implied 80% move band, and aggregate US spot ETF market flows across BTC, ETH, SOL, XRP, and DOGE (OKX, Bybit, Binance). Live on Cohorra Pro ($49/mo; includes Desk Pro) & Cohorra Scale ($129/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -301,7 +301,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_flow_regime",
     description:
-      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC): 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Hyperliquid node wallet-flow telemetry and calibrated 5-minute execution-toxicity / adverse-selection regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC): 5m expected realized vol & calibrated top-quartile vol-spike probability (0-100 toxicity score), anonymized unique-wallet participation surge (>=5 wallet floor, zero addresses), democratic wallet breadth, taker concentration HHI, and descriptive whale-vs-retail taker flow split. Live on Cohorra Pro ($49/mo; includes Desk Pro) & Cohorra Scale ($129/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -317,7 +317,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_hl_fill_forecast",
     description:
-      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live BTC on Free API Key Sandbox; live all 14 on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview keyless (omitting coin returns the BTC/ETH preview subset).",
+      "Calibrated Hyperliquid passive limit-order fill probabilities (1m, 5m, 15m) and post-fill 5m adverse-selection run-over risk (>=5/10/20 bps) across 5 distance rungs (1, 2, 5, 10, 20 bps from mid) and 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC). Pairs with cohorra_hl_order_cost for passive-vs-taker execution routing and maker edge sizing. Live BTC on Free API Key Sandbox; live all 14 on Cohorra Pro ($49/mo; includes Desk Pro) & Cohorra Scale ($129/mo); 24h-delayed BTC/ETH preview keyless (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -338,7 +338,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_regime_state",
     description:
-      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC; regimes: calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro) & Cohorra Scale ($129/mo Founding, $199 list); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
+      "Cross-market 4-hour volatility and stress regime across 14 liquid crypto perps (AAVE, ARB, AVAX, BTC, DOGE, ETH, HYPE, LINK, NEAR, SOL, SUI, XMR, XRP, ZEC; regimes: calm_pin, trending_orderly, elevated_chop, stressed_expansion): calibrated 4h expected realized vol & top-quartile stress probability (0-100 stress score), 5m execution-toxicity summary, multi-venue options dealer gamma/VRP/skew/24h implied move & US spot ETF overlay on BTC/ETH/SOL/XRP/DOGE (OKX, Bybit, Binance), plus official US macro catalyst proximity (CPI, jobs, FOMC). Live on Cohorra Pro ($49/mo; includes Desk Pro) & Cohorra Scale ($129/mo); 24h-delayed BTC/ETH preview on Free (omitting coin returns the BTC/ETH preview subset).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -354,7 +354,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_fan",
     description:
-      "Cohorra Core calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA with a Free API key (24h-delayed BTC/ETH keyless); live across all 222 markets on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo Founding, $199 list).",
+      "Cohorra Core calibrated 2-hour probability fan (24 five-minute steps: q10/q25/q50/q75/q90, 5m predicted volatility, volume ratio, and ±2σ tail probabilities) plus optional 15m/1h/2h/4h/24h return & price cones across 222 Hyperliquid crypto + HIP-3 equities/macro markets (updated every 5 min). Use bare crypto symbols (BTC, ETH, SOL, FARTCOIN) and bare or dex: prefix for HIP-3 markets only (e.g. NVDA or xyz:NVDA, SP500, GOLD; never xyz:BTC). Live BTC & xyz:NVDA with a Free API key (24h-delayed BTC/ETH keyless); live across all 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -371,7 +371,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_what_if",
     description:
-      "Cohorra Core 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock (±25%, top-4 contagion, no portfolio) on BTC & xyz:NVDA with a Free API key, or any of the 222 markets on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro + personal live bots), or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Cohorra Scale ($129/mo Founding, $199 list; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion).",
+      "Cohorra Core 2h What-If: how the 2h fan and the other markets shift if one or more assets make a given move, across 222 Hyperliquid crypto + HIP-3 equities/macro markets (a scenario, not a forecast that the move will happen; effective shock is capped at 6σ of current 2h volatility — e.g. ~±6-7% on low-vol BTC/ETH, up to tier limits on higher-vol alts — with clamp_notice and shock_sigma reporting any clamp; default strength=1.0 pins the shocked asset's own fan to a single line; dex: prefix is for HIP-3 markets only, never xyz:BTC): live 1-shock (±25%, top-4 contagion, no portfolio) on BTC & xyz:NVDA with a Free API key, or any of the 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots), or up to 2-4 assets + top-12 contagion + optional portfolio tail VaR/CVaR + sector summary on Cohorra Scale ($129/mo; -45% to +80% input limit; full 221-market contagion via GET /v1/data/world/contagion).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -424,7 +424,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_brief",
     description:
-      "Live Cohorra Core 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live for BTC & xyz:NVDA with a Free API key; live across all 222 markets on Cohorra Pro ($49/mo Founding, $79 list; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo Founding, $199 list).",
+      "Live Cohorra Core 2h cross-asset Risk Brief across 222 Hyperliquid crypto + HIP-3 equities/macro markets: risk drivers (Macro/Equities vs Crypto-Wide vs Asset-Specific), Historical Stress Twins (which past episodes today resembles), correlation regime, and Conviction Radar when present. Live for BTC & xyz:NVDA with a Free API key; live across all 222 markets on Cohorra Pro ($49/mo; includes Desk Pro + personal live bots) & Cohorra Scale ($129/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -441,7 +441,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_xray",
     description:
-      "Cohorra Core Portfolio Diversification X-Ray over 222 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Cohorra Scale ($129/mo Founding, $199 list).",
+      "Cohorra Core Portfolio Diversification X-Ray over 222 markets and the next 2h: effective number of bets (ENB), diversification ratio, VaR95 & ES95 with each position's risk contribution, and the top markets to add for less tail risk. Requires Cohorra Scale ($129/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -465,7 +465,7 @@ export const TOOL_SPECS = [
   {
     name: "cohorra_world_hedge",
     description:
-      "Cohorra Core cross-asset portfolio hedge over 222 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Cohorra Scale ($129/mo Founding, $199 list).",
+      "Cohorra Core cross-asset portfolio hedge over 222 markets and the next 2h: hedge weights across liquid instruments (default BTC, ETH, SOL, HYPE, BNB, XRP, xyz:SP500, xyz:XYZ100, xyz:GOLD, xyz:SILVER), optional turnover damping toward prev_hedge_weights, Hyperliquid maker/taker/stress fee + spread drag estimates (including dropped-hedge exit fees), and pre/post-cost 2h vol, VaR95 & ES95 reduction. Requires Cohorra Scale ($129/mo).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",

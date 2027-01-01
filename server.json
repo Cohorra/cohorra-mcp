@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Cohorra/cohorra-mcp",
   "description": "20 quant MCP tools: Cohorra Core (222 markets), HL execution, cascades, options & 7-DEX.",
-  "version": "0.4.9",
+  "version": "0.4.10",
   "websiteUrl": "https://cohorra.com/data/docs",
   "repository": {
     "url": "https://github.com/Cohorra/cohorra-mcp",
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "@cohorra/mcp",
-      "version": "0.4.9",
+      "version": "0.4.10",
       "transport": {
         "type": "stdio"
       },

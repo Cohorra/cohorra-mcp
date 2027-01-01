@@ -1179,11 +1179,15 @@ test("packaged fixtures, src, and README contain zero banned internal grading/mo
     }
   }
   const readme = fs.readFileSync(path.join(PKG_ROOT, "README.md"), "utf8");
-  assert.match(readme, /Cohorra Pro\s*\(`\$49\/mo` or `\$490\/yr` Founding Launch/i);
-  assert.match(readme, /Cohorra Scale\s*\(`\$129\/mo` or `\$1,290\/yr` Founding Launch/i);
+  assert.match(readme, /Cohorra Pro\s*\(`\$49\/mo` or `\$490\/yr`/i);
+  assert.match(readme, /Cohorra Scale\s*\(`\$129\/mo` or `\$1,290\/yr`/i);
   assert.match(readme, /Enterprise\s*\(`From \$750\/mo`/i);
   assert.match(readme, /Archive Pack: Full v1.*`\$49` once/i);
-  assert.doesNotMatch(readme, /pass_7d|7-Day Live Pass|7-Day Pass|\$19\b|\$29\b|\$25\/mo|\$50\/mo|\bBuilder\b/i);
+  assert.doesNotMatch(
+    readme,
+    /pass_7d|7-Day Live Pass|7-Day Pass|\$19\b|\$29\b|\$25\/mo|\$50\/mo|\bBuilder\b|Founding|first 25|first 15|\$79\b|\$199\b|\$790\b|\$1,990\b/i,
+  );
+  assert.match(readme, /6 venues: HL, Binance, Bybit, OKX, Bitfinex & HTX/);
   assert.match(readme, /https:\/\/cohorra\.com\/portal\/keys/);
   assert.match(readme, /https:\/\/cohorra\.com\/desk/);
   assert.doesNotMatch(readme, /suite\.cohorra\.com|cohorra\.com\/suite/);
@@ -2245,26 +2249,21 @@ test("v0.3.10: compact SERVER_INSTRUCTIONS (<=1850 chars), null map_usd on withh
   assert.equal(rng.fan[0].target_odds.horizon_min, 60);
 });
 
-test("pricing strings in SERVER_INSTRUCTIONS and TOOL_SPECS match unified Cohorra Pro and Cohorra Scale plans", () => {
-  assert.match(SERVER_INSTRUCTIONS, /Cohorra Pro \(\$49\/mo Founding, \$79 list/);
-  assert.match(SERVER_INSTRUCTIONS, /Cohorra Scale \(\$129\/mo Founding, \$199 list/);
+test("pricing strings in SERVER_INSTRUCTIONS and TOOL_SPECS match ongoing Cohorra Pro and Cohorra Scale plans and 6-venue CEX docs", () => {
+  assert.match(SERVER_INSTRUCTIONS, /Cohorra Pro \(\$49\/mo;/);
+  assert.match(SERVER_INSTRUCTIONS, /Cohorra Scale \(\$129\/mo;/);
   assert.match(SERVER_INSTRUCTIONS, /Cohorra Desk Pro/);
-  assert.doesNotMatch(SERVER_INSTRUCTIONS, /7-Day|pass_7d|\$19\b|\bBuilder\b|Pro \(\$79\/mo|Scale \(\$199\/mo/);
+  assert.doesNotMatch(
+    SERVER_INSTRUCTIONS,
+    /7-Day|pass_7d|\$19\b|\bBuilder\b|Founding|first 25|first 15|\$79\b|\$199\b|\$790\b|\$1,990\b/i,
+  );
+  const cexSpec = TOOL_SPECS.find((t) => t.name === "cohorra_cex_context");
+  assert.match(cexSpec.description, /6 venues \(Hyperliquid, Binance, Bybit, OKX, Bitfinex & HTX\)/);
   for (const spec of TOOL_SPECS) {
     assert.doesNotMatch(
       spec.description,
-      /7-Day|pass_7d|\$19\b|\bBuilder\b/,
-      `${spec.name} still references retired 7-Day Pass or Builder tier`,
-    );
-    assert.doesNotMatch(
-      spec.description,
-      /Pro \(\$79\/mo/,
-      `${spec.name} still lists stale Pro ($79/mo) without Founding rate`,
-    );
-    assert.doesNotMatch(
-      spec.description,
-      /Scale \(\$199\/mo/,
-      `${spec.name} still lists stale Scale ($199/mo) without Founding rate`,
+      /7-Day|pass_7d|\$19\b|\bBuilder\b|Founding|first 25|first 15|\$79\b|\$199\b|\$790\b|\$1,990\b/i,
+      `${spec.name} still references retired pricing or Founding copy`,
     );
   }
 });
